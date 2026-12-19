@@ -1,0 +1,228 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny all paths unless explicitly permitted below
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(value) {
+      return value is timestamp && value <= request.time;
+    }
+
+    // --- Domain Validation Blueprints ---
+    function isValidStudentProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 60 &&
+        data.className is string && data.className.size() >= 3 && data.className.size() <= 20 &&
+        data.medium in ['Hindi', 'English'] &&
+        data.rollNumber is string && data.rollNumber.size() >= 1 && data.rollNumber.size() <= 30 &&
+        data.readNotificationIds is list && data.readNotificationIds.size() <= 50 &&
+        (data.readNotificationIds.size() == 0 || data.readNotificationIds[0] is string) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAdmission(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 60 &&
+        data.guardianName is string && data.guardianName.size() >= 2 && data.guardianName.size() <= 60 &&
+        data.phone is string && data.phone.matches('^[0-9]{10}$') &&
+        data.className is string && data.className.size() >= 3 && data.className.size() <= 20 &&
+        data.medium in ['Hindi', 'English'] &&
+        data.subjects is list && data.subjects.size() >= 1 && data.subjects.size() <= 8 &&
+        data.subjects[0] is string &&
+        data.amountInr is int && data.amountInr == 99 &&
+        data.paymentReference is string && data.paymentReference.size() <= 80 &&
+        data.paymentStatus in ['REGISTERED', 'PAID_SUBMITTED'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTestResult(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.testId is string && data.testId.size() >= 1 && data.testId.size() <= 64 &&
+        data.testTitle is string && data.testTitle.size() >= 2 && data.testTitle.size() <= 120 &&
+        data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 40 &&
+        data.className is string && data.className.size() >= 2 && data.className.size() <= 30 &&
+        data.testType in ['TEST_SERIES', 'MOCK_TEST', 'DAILY_PRACTICE'] &&
+        data.score is int && data.score >= 0 && data.score <= 500 &&
+        data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 200 &&
+        data.correctCount is int && data.correctCount >= 0 && data.correctCount <= data.totalQuestions &&
+        data.wrongCount is int && data.wrongCount >= 0 && data.wrongCount <= data.totalQuestions &&
+        data.percentage is int && data.percentage >= 0 && data.percentage <= 100 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidFeePayment(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 60 &&
+        data.className is string && data.className.size() >= 3 && data.className.size() <= 20 &&
+        data.monthLabel is string && data.monthLabel.size() >= 3 && data.monthLabel.size() <= 40 &&
+        data.amountInr is int && data.amountInr >= 1 && data.amountInr <= 50000 &&
+        data.paymentMode in ['UPI', 'CARD', 'NET_BANKING', 'CASH_CENTER'] &&
+        data.referenceNote is string && data.referenceNote.size() <= 80 &&
+        data.status in ['SUBMITTED', 'CENTER_CONFIRMED'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDoubt(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 40 &&
+        data.className is string && data.className.size() >= 3 && data.className.size() <= 20 &&
+        data.teacherName in ['Miss Nitu Yadav', 'Miss Shivani Yadav'] &&
+        data.questionText is string && data.questionText.size() >= 5 && data.questionText.size() <= 500 &&
+        data.status in ['OPEN', 'RESOLVED'] &&
+        (!('studentNote' in data) || (data.studentNote is string && data.studentNote.size() <= 300)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStudyProgress(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.resourceId is string && data.resourceId.size() >= 1 && data.resourceId.size() <= 64 &&
+        data.resourceTitle is string && data.resourceTitle.size() >= 2 && data.resourceTitle.size() <= 140 &&
+        data.resourceType in ['VIDEO', 'NOTE', 'LIVE_CLASS'] &&
+        data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 40 &&
+        data.completed is bool &&
+        data.bookmarked is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- User-Scoped Collections ---
+    match /users/{userId} {
+      // Student Profile
+      match /profiles/{profileId} {
+        allow get: if isOwner(userId) && isValidId(profileId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(profileId) &&
+          incoming().keys().hasAll(['userId', 'studentName', 'className', 'medium', 'rollNumber', 'readNotificationIds', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'studentName', 'className', 'medium', 'rollNumber', 'readNotificationIds', 'createdAt', 'updatedAt']) &&
+          isValidStudentProfile(incoming(), userId);
+        allow update: if isOwner(userId) &&
+          isValidId(profileId) &&
+          isValidStudentProfile(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['studentName', 'className', 'medium', 'readNotificationIds', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(profileId);
+      }
+
+      // 1. Online Admission (₹99)
+      match /admissions/{admissionId} {
+        allow get: if isOwner(userId) && isValidId(admissionId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(admissionId) &&
+          incoming().keys().hasAll(['userId', 'studentName', 'guardianName', 'phone', 'className', 'medium', 'subjects', 'amountInr', 'paymentReference', 'paymentStatus', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'studentName', 'guardianName', 'phone', 'className', 'medium', 'subjects', 'amountInr', 'paymentReference', 'paymentStatus', 'createdAt', 'updatedAt']) &&
+          isValidAdmission(incoming(), userId);
+        allow update: if isOwner(userId) &&
+          isValidId(admissionId) &&
+          isValidAdmission(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().amountInr == existing().amountInr &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['phone', 'medium', 'subjects', 'paymentReference', 'paymentStatus', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(admissionId);
+      }
+
+      // 6, 7, 8, 9. Test Results (immutable after submission; owner can read/delete)
+      match /test_results/{resultId} {
+        allow get: if isOwner(userId) && isValidId(resultId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(resultId) &&
+          incoming().keys().hasAll(['userId', 'testId', 'testTitle', 'subject', 'className', 'testType', 'score', 'totalQuestions', 'correctCount', 'wrongCount', 'percentage', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'testId', 'testTitle', 'subject', 'className', 'testType', 'score', 'totalQuestions', 'correctCount', 'wrongCount', 'percentage', 'createdAt']) &&
+          isValidTestResult(incoming(), userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(resultId);
+      }
+
+      // 10. Online Fee Payment Ledger
+      match /fee_payments/{paymentId} {
+        allow get: if isOwner(userId) && isValidId(paymentId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(paymentId) &&
+          incoming().keys().hasAll(['userId', 'studentName', 'className', 'monthLabel', 'amountInr', 'paymentMode', 'referenceNote', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'studentName', 'className', 'monthLabel', 'amountInr', 'paymentMode', 'referenceNote', 'status', 'createdAt', 'updatedAt']) &&
+          isValidFeePayment(incoming(), userId);
+        allow update: if isOwner(userId) &&
+          isValidId(paymentId) &&
+          isValidFeePayment(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().amountInr == existing().amountInr &&
+          existing().status != 'CENTER_CONFIRMED' &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['referenceNote', 'paymentMode', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(paymentId);
+      }
+
+      // 13. Student Doubts
+      match /doubts/{doubtId} {
+        allow get: if isOwner(userId) && isValidId(doubtId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(doubtId) &&
+          incoming().keys().hasAll(['userId', 'subject', 'className', 'teacherName', 'questionText', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'subject', 'className', 'teacherName', 'questionText', 'status', 'studentNote', 'createdAt', 'updatedAt']) &&
+          isValidDoubt(incoming(), userId);
+        allow update: if isOwner(userId) &&
+          isValidId(doubtId) &&
+          isValidDoubt(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'studentNote', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['questionText', 'teacherName', 'subject', 'updatedAt'])
+          );
+        allow delete: if isOwner(userId) && isValidId(doubtId);
+      }
+
+      // 2, 3, 4, 5, 11. Study Progress (bookmarks, reminders, completed lectures)
+      match /study_progress/{progressId} {
+        allow get: if isOwner(userId) && isValidId(progressId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(progressId) &&
+          incoming().keys().hasAll(['userId', 'resourceId', 'resourceTitle', 'resourceType', 'subject', 'completed', 'bookmarked', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'resourceId', 'resourceTitle', 'resourceType', 'subject', 'completed', 'bookmarked', 'createdAt', 'updatedAt']) &&
+          isValidStudyProgress(incoming(), userId);
+        allow update: if isOwner(userId) &&
+          isValidId(progressId) &&
+          isValidStudyProgress(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().resourceId == existing().resourceId &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'bookmarked', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(progressId);
+      }
+    }
+  }
+}

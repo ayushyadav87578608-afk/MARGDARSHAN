@@ -1,0 +1,6 @@
+{
+  "name": "Margdarshan",
+  "description": "Margdarshan Coaching, Bhagwatpur Supaul — Classes 1 to 12 learning portal with online admission, live & video classes, study materials, tests, daily practice, results, fee records, notifications, and doubt support.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

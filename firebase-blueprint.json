@@ -1,0 +1,138 @@
+{
+  "entities": {
+    "StudentProfile": {
+      "title": "StudentProfile",
+      "description": "Student coaching preferences, class selection, and read notification tracking.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated Firebase UID owning this profile." },
+        "studentName": { "type": "string", "description": "Student display name (1-60 chars)." },
+        "className": { "type": "string", "description": "Selected class from Class 1 to Class 12." },
+        "medium": { "type": "string", "enum": ["Hindi", "English"], "description": "Preferred medium of instruction." },
+        "rollNumber": { "type": "string", "description": "Assigned coaching roll label." },
+        "readNotificationIds": { "type": "array", "description": "Bounded list (max 50) of read coaching notice IDs." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "studentName", "className", "medium", "rollNumber", "readNotificationIds", "createdAt", "updatedAt"]
+    },
+    "Admission": {
+      "title": "Admission",
+      "description": "Online admission registration record (₹99 registration fee).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated Firebase UID." },
+        "studentName": { "type": "string", "description": "Full name of student (2-60 chars)." },
+        "guardianName": { "type": "string", "description": "Parent or guardian name (2-60 chars)." },
+        "phone": { "type": "string", "description": "10-digit Indian mobile number." },
+        "className": { "type": "string", "description": "Target class (Class 1 to Class 12)." },
+        "medium": { "type": "string", "enum": ["Hindi", "English"] },
+        "subjects": { "type": "array", "description": "Selected subjects (max 8)." },
+        "amountInr": { "type": "integer", "description": "Admission registration amount (fixed at 99)." },
+        "paymentReference": { "type": "string", "description": "UPI or center receipt reference note (max 80 chars)." },
+        "paymentStatus": { "type": "string", "enum": ["REGISTERED", "PAID_SUBMITTED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "studentName", "guardianName", "phone", "className", "medium", "subjects", "amountInr", "paymentReference", "paymentStatus", "createdAt", "updatedAt"]
+    },
+    "TestResult": {
+      "title": "TestResult",
+      "description": "Saved score and analytics from Online Test Series, Mock Tests, or Daily Practice.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated Firebase UID." },
+        "testId": { "type": "string", "description": "Identifier of the quiz or test taken." },
+        "testTitle": { "type": "string", "description": "Title of the test." },
+        "subject": { "type": "string", "description": "Subject category." },
+        "className": { "type": "string", "description": "Class band or grade." },
+        "testType": { "type": "string", "enum": ["TEST_SERIES", "MOCK_TEST", "DAILY_PRACTICE"] },
+        "score": { "type": "integer", "description": "Marks obtained." },
+        "totalQuestions": { "type": "integer", "description": "Total number of questions." },
+        "correctCount": { "type": "integer", "description": "Correct answers count." },
+        "wrongCount": { "type": "integer", "description": "Incorrect or skipped answers count." },
+        "percentage": { "type": "integer", "description": "Percentage score (0-100)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "testId", "testTitle", "subject", "className", "testType", "score", "totalQuestions", "correctCount", "wrongCount", "percentage", "createdAt"]
+    },
+    "FeePayment": {
+      "title": "FeePayment",
+      "description": "Student coaching tuition fee payment record and receipt entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated Firebase UID." },
+        "studentName": { "type": "string", "description": "Student name." },
+        "className": { "type": "string", "description": "Class level." },
+        "monthLabel": { "type": "string", "description": "Fee period label e.g. December 2026." },
+        "amountInr": { "type": "integer", "description": "Fee amount in INR (1-50000)." },
+        "paymentMode": { "type": "string", "enum": ["UPI", "CARD", "NET_BANKING", "CASH_CENTER"] },
+        "referenceNote": { "type": "string", "description": "Transaction or receipt reference note (max 80 chars)." },
+        "status": { "type": "string", "enum": ["SUBMITTED", "CENTER_CONFIRMED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "studentName", "className", "monthLabel", "amountInr", "paymentMode", "referenceNote", "status", "createdAt", "updatedAt"]
+    },
+    "Doubt": {
+      "title": "Doubt",
+      "description": "Student academic question directed to Miss Nitu Yadav or Miss Shivani Yadav.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated Firebase UID." },
+        "subject": { "type": "string", "description": "Subject name." },
+        "className": { "type": "string", "description": "Student class." },
+        "teacherName": { "type": "string", "enum": ["Miss Nitu Yadav", "Miss Shivani Yadav"] },
+        "questionText": { "type": "string", "description": "Student question text (5-500 chars)." },
+        "status": { "type": "string", "enum": ["OPEN", "RESOLVED"] },
+        "studentNote": { "type": "string", "description": "Optional follow-up note (max 300 chars)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "subject", "className", "teacherName", "questionText", "status", "createdAt", "updatedAt"]
+    },
+    "StudyProgress": {
+      "title": "StudyProgress",
+      "description": "Bookmarks, live class reminders, and completion tracking for lectures and PDF notes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated Firebase UID." },
+        "resourceId": { "type": "string", "description": "Curriculum item identifier." },
+        "resourceTitle": { "type": "string", "description": "Title of lecture, PDF note, or live class." },
+        "resourceType": { "type": "string", "enum": ["VIDEO", "NOTE", "LIVE_CLASS"] },
+        "subject": { "type": "string", "description": "Subject category." },
+        "completed": { "type": "boolean", "description": "Whether student completed the lesson or attended live." },
+        "bookmarked": { "type": "boolean", "description": "Whether student bookmarked or set a reminder." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "resourceId", "resourceTitle", "resourceType", "subject", "completed", "bookmarked", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/profiles/{profileId}": {
+      "schema": { "$ref": "StudentProfile" },
+      "description": "User-scoped student profile and read notifications."
+    },
+    "/users/{userId}/admissions/{admissionId}": {
+      "schema": { "$ref": "Admission" },
+      "description": "User-scoped online admission registration records."
+    },
+    "/users/{userId}/test_results/{resultId}": {
+      "schema": { "$ref": "TestResult" },
+      "description": "User-scoped test series, mock test, and daily practice results."
+    },
+    "/users/{userId}/fee_payments/{paymentId}": {
+      "schema": { "$ref": "FeePayment" },
+      "description": "User-scoped coaching fee payment ledger entries."
+    },
+    "/users/{userId}/doubts/{doubtId}": {
+      "schema": { "$ref": "Doubt" },
+      "description": "User-scoped academic doubts submitted to coaching faculty."
+    },
+    "/users/{userId}/study_progress/{progressId}": {
+      "schema": { "$ref": "StudyProgress" },
+      "description": "User-scoped video lecture, PDF note, and live class progress."
+    }
+  }
+}
