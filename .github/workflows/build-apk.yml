@@ -35,6 +35,40 @@ jobs:
       - name: Verify active Gradle version
         run: gradle --version
 
+      - name: Prepare Android SDK API 37 and licenses
+        run: |
+          SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_SDK_ROOT=${SDK_DIR}" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=${SDK_DIR}" >> "$GITHUB_ENV"
+
+          SDKMANAGER=""
+          if [ -x "${SDK_DIR}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKMANAGER="${SDK_DIR}/cmdline-tools/latest/bin/sdkmanager"
+          elif command -v sdkmanager >/dev/null 2>&1; then
+            SDKMANAGER="$(command -v sdkmanager)"
+          fi
+
+          if [ -n "${SDKMANAGER}" ]; then
+            yes | "${SDKMANAGER}" --licenses >/dev/null 2>&1 || true
+            if [ ! -d "${SDK_DIR}/platforms/android-37.0" ] || [ ! -d "${SDK_DIR}/build-tools/37.0.0" ]; then
+              "${SDKMANAGER}" "platforms;android-37.0" "build-tools;37.0.0" || true
+            fi
+          fi
+
+          if [ -d "${SDK_DIR}/platforms/android-37.0" ] && [ ! -e "${SDK_DIR}/platforms/android-37" ]; then
+            ln -s "${SDK_DIR}/platforms/android-37.0" "${SDK_DIR}/platforms/android-37" 2>/dev/null || sudo ln -s "${SDK_DIR}/platforms/android-37.0" "${SDK_DIR}/platforms/android-37" || true
+          fi
+
+          echo "Installed platforms:"
+          ls -1 "${SDK_DIR}/platforms" || true
+          echo "Installed build-tools:"
+          ls -1 "${SDK_DIR}/build-tools" || true
+          if [ -f "app/google-services.json" ]; then
+            echo "app/google-services.json: present"
+          else
+            echo "::warning::app/google-services.json is missing from the repository."
+          fi
+
       - name: Create temporary debug keystore
         run: |
           if [ ! -f debug.keystore ]; then
@@ -51,7 +85,10 @@ jobs:
           fi
 
       - name: Build debug APK
-        run: gradle :app:assembleDebug --stacktrace --no-daemon
+        id: build_apk
+        run: |
+          set -o pipefail
+          gradle :app:assembleDebug --stacktrace --no-daemon 2>&1 | tee /tmp/gradle-build.log
 
       - name: Verify debug APK exists
         run: |
@@ -95,6 +132,7 @@ jobs:
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
+          BUILD_OUTCOME: ${{ steps.build_apk.outcome }}
           APK_UPLOAD_OUTCOME: ${{ steps.upload_apk.outcome }}
           RELEASE_OUTCOME: ${{ steps.publish_release.outcome }}
           RELEASE_TAG: ${{ steps.publish_release.outputs.tag }}
@@ -109,9 +147,17 @@ jobs:
             echo "- **Gradle Version**: \`9.3.1\`"
             echo "- **Build Command**: \`gradle :app:assembleDebug --stacktrace --no-daemon\`"
             echo "- **APK Path**: \`app/build/outputs/apk/debug/app-debug.apk\`"
+            echo "- **Build Status**: \`${BUILD_OUTCOME}\`"
             echo "- **Actions Artifact**: \`app-debug-apk\` (upload status: \`${APK_UPLOAD_OUTCOME}\`)"
             echo "- **Target Commit**: \`${GITHUB_SHA}\`"
             echo ""
+            if [ "${BUILD_OUTCOME}" = "failure" ] && [ -f /tmp/gradle-build.log ]; then
+              echo "### Gradle Error Summary"
+              echo '```text'
+              grep -nE "^FAILURE:|^\* What went wrong:|^> |^e: |^Caused by:|Execution failed for task" /tmp/gradle-build.log | head -n 45 || tail -n 45 /tmp/gradle-build.log
+              echo '```'
+              echo ""
+            fi
             if [ "${RELEASE_OUTCOME}" = "success" ] && [ -n "${RELEASE_URL}" ]; then
               echo "### Release Publishing: Succeeded"
               echo "- **Release Tag**: \`${RELEASE_TAG}\`"
@@ -138,4 +184,4 @@ jobs:
 
       - name: Clean up temporary debug keystore
         if: always()
-        run: rm -f debug.keystore
+        run: rm -f debug.keystore /tmp/gradle-build.log
