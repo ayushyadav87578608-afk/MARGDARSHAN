@@ -53,7 +53,8 @@ data class StudyMaterialItem(
     val pagesCount: Int,
     val formatLabel: String,
     val summaryHindi: String,
-    val keyHighlights: List<String>
+    val keyHighlights: List<String>,
+    val pdfUrl: String? = null
 )
 
 data class QuizQuestion(
@@ -69,7 +70,7 @@ data class QuizSet(
     val title: String,
     val subject: String,
     val classBand: String,
-    val testType: String, // "DAILY_PRACTICE", "TEST_SERIES", "MOCK_TEST"
+    val testType: String,
     val durationMinutes: Int,
     val difficulty: String,
     val questions: List<QuizQuestion>
@@ -85,6 +86,10 @@ data class CoachingNotice(
 )
 
 object CoachingCurriculum {
+    const val COACHING_UPI_ID = "BHARATPE2Y0M0Z7I6M68845@unitype"
+    const val COACHING_UPI_PAYEE = "NITU KUMARI"
+    const val ADMISSION_FEE_INR = 99
+
     val allClasses: List<String> = (1..12).map { "Class $it" }
 
     val allSubjects: List<String> = listOf(
@@ -104,7 +109,7 @@ object CoachingCurriculum {
             subjects = "Hindi • Math • Foundation",
             classesHandled = "Classes 1 – 12",
             bioHindi = "सरल भाषा में हिंदी, गणित एवं फाउंडेशन विषयों की मजबूत नींव।",
-            avatarRes = R.drawable.img_teacher_nitu_photo
+            avatarRes = R.drawable.teacher_nitu_avatar_1797863452160
         ),
         FacultyMember(
             id = "shivani",
@@ -113,7 +118,7 @@ object CoachingCurriculum {
             subjects = "Science • SST",
             classesHandled = "Classes 1 – 12",
             bioHindi = "विज्ञान एवं सामाजिक विज्ञान (SST) की आसान व सटीक तैयारी।",
-            avatarRes = R.drawable.img_teacher_shivani_photo
+            avatarRes = R.drawable.teacher_shivani_avatar_1797863450023
         )
     )
 
@@ -298,6 +303,21 @@ object CoachingCurriculum {
     )
 
     val studyMaterials = listOf(
+        StudyMaterialItem(
+            id = "pdf_bseb_10_ganit_ch3",
+            title = "बिहार बोर्ड कक्षा 10 गणित – अध्याय 3 (Hindi Medium)",
+            subject = "Mathematics",
+            classBand = "9-10",
+            pagesCount = 28,
+            formatLabel = "PDF • Bihar Board Ch 3",
+            summaryHindi = "दो चर वाले रैखिक समीकरण युग्म — बिहार बोर्ड कक्षा 10 गणित अध्याय 3 का संपूर्ण हिंदी माध्यम PDF नोट्स।",
+            keyHighlights = listOf(
+                "ग्राफीय विधि से रैखिक समीकरण युग्म का हल।",
+                "प्रतिस्थापन, विलोपन एवं वज्र-गुणन विधियाँ।",
+                "प्रश्नावली 3.1 से 3.6 तक के संपूर्ण हल उदाहरण सहित।"
+            ),
+            pdfUrl = "https://cdn1.byjus.com/wp-content/uploads/2019/07/Bihar-board-class-10-Ganit-Chapter-3-Hindi-Medium.pdf"
+        ),
         StudyMaterialItem(
             id = "note_hindi_grammar",
             title = "संपूर्ण हिंदी व्याकरण नोट्स (PDF)",
@@ -600,7 +620,7 @@ object CoachingCurriculum {
         CoachingNotice(
             id = "notice_admission_99",
             title = "Online Admission Open – मात्र ₹99!",
-            body = "New session admissions for Classes 1 to 12 are now open at Margdarshan Coaching, Bhagwatpur, Supaul. Complete your registration online for just ₹99.",
+            body = "New session admissions for Classes 1 to 12 are now open at Margdarshan Coaching, Bhagwatpur, Supaul. Pay ₹99 via BharatPe QR, PhonePe, GPay, or Paytm to confirm admission.",
             dateLabel = "Today",
             category = "Admission",
             urgent = true

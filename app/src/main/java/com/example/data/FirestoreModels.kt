@@ -6,6 +6,12 @@ import com.google.firebase.firestore.DocumentId
 import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.ServerTimestamp
 
+sealed interface UiState<out T> {
+    data object Loading : UiState<Nothing>
+    data class Success<T>(val data: T) : UiState<T>
+    data class Error(val message: String) : UiState<Nothing>
+}
+
 @Keep
 @IgnoreExtraProperties
 data class StudentProfile(
@@ -14,7 +20,7 @@ data class StudentProfile(
     val studentName: String = "",
     val className: String = "Class 10",
     val medium: String = "Hindi",
-    val rollNumber: String = "MC-2026-001",
+    val rollNumber: String = "MC-2026-NEW",
     val readNotificationIds: List<String> = emptyList(),
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
@@ -28,12 +34,14 @@ data class AdmissionRecord(
     val studentName: String = "",
     val guardianName: String = "",
     val phone: String = "",
-    val className: String = "Class 10",
+    val className: String = "",
     val medium: String = "Hindi",
     val subjects: List<String> = emptyList(),
-    val amountInr: Long = 99L,
+    val admissionFeeInr: Int = 99,
+    val paymentMode: String = "PhonePe",
+    val upiIdPaidTo: String = "BHARATPE2Y0M0Z7I6M68845@unitype",
     val paymentReference: String = "",
-    val paymentStatus: String = "REGISTERED",
+    val status: String = "CONFIRMED",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
@@ -43,17 +51,15 @@ data class AdmissionRecord(
 data class TestResultRecord(
     @DocumentId val id: String = "",
     val userId: String = "",
-    val testId: String = "",
-    val testTitle: String = "",
+    val quizId: String = "",
+    val quizTitle: String = "",
     val subject: String = "",
-    val className: String = "",
     val testType: String = "DAILY_PRACTICE",
-    val score: Long = 0L,
-    val totalQuestions: Long = 0L,
-    val correctCount: Long = 0L,
-    val wrongCount: Long = 0L,
-    val percentage: Long = 0L,
-    @ServerTimestamp val createdAt: Timestamp? = null
+    val correctCount: Int = 0,
+    val totalCount: Int = 1,
+    val percentage: Int = 0,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
 )
 
 @Keep
@@ -62,12 +68,12 @@ data class FeePaymentRecord(
     @DocumentId val id: String = "",
     val userId: String = "",
     val studentName: String = "",
-    val className: String = "Class 10",
+    val className: String = "",
     val monthLabel: String = "",
-    val amountInr: Long = 0L,
+    val amountInr: Int = 0,
     val paymentMode: String = "UPI",
     val referenceNote: String = "",
-    val status: String = "SUBMITTED",
+    val status: String = "RECORDED",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
@@ -77,12 +83,12 @@ data class FeePaymentRecord(
 data class DoubtRecord(
     @DocumentId val id: String = "",
     val userId: String = "",
-    val subject: String = "Mathematics",
-    val className: String = "Class 10",
-    val teacherName: String = "Miss Shivani Yadav",
+    val subject: String = "",
+    val className: String = "",
+    val teacherName: String = "",
     val questionText: String = "",
     val status: String = "OPEN",
-    val studentNote: String = "",
+    val studentNote: String? = null,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )

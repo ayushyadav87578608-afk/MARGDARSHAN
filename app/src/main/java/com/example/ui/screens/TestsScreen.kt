@@ -19,21 +19,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Assignment
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Quiz
+import androidx.compose.material.icons.rounded.RadioButtonChecked
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.School
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -52,28 +51,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.R
 import com.example.data.CoachingCurriculum
 import com.example.data.QuizSet
 import com.example.data.TestResultRecord
+import com.example.ui.components.CoachingStatTile
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.HindiText
 import com.example.ui.components.StatusPill
+import com.example.ui.components.SubScreenTopBar
 import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldPrimary
-import com.example.ui.theme.LiveCrimson
-import com.example.ui.theme.LiveCrimsonContainer
 import com.example.ui.theme.OnEmeraldContainer
-import com.example.ui.theme.OnLiveCrimsonContainer
 import com.example.ui.theme.OnSaffronContainer
 import com.example.ui.theme.SaffronContainer
-import com.google.firebase.Timestamp
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -89,15 +82,11 @@ fun TestsScreen(
     modifier: Modifier = Modifier
 ) {
     if (activeQuiz != null) {
-        QuizRunnerScreen(
+        QuizAttemptScreen(
             quiz = activeQuiz,
-            onExit = onCloseQuiz,
-            onCompleteAndSave = { correctCount ->
-                onSaveResult(activeQuiz, correctCount)
-            },
-            onViewResults = {
-                onCloseQuiz()
-                onSelectTab(3)
+            onClose = onCloseQuiz,
+            onSubmitScore = { correct ->
+                onSaveResult(activeQuiz, correct)
             },
             modifier = modifier
         )
@@ -105,7 +94,6 @@ fun TestsScreen(
     }
 
     val tabs = listOf("Daily", "Series", "Mock", "Results")
-
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -118,7 +106,7 @@ fun TestsScreen(
             color = MaterialTheme.colorScheme.onBackground
         )
         HindiText(
-            text = "टेस्ट सीरीज, मॉक टेस्ट, डेली प्रैक्टिस एवं ऑनलाइन रिजल्ट",
+            text = "ऑनलाइन टेस्ट सीरीज, मॉक टेस्ट, दैनिक अभ्यास एवं रिजल्ट",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 13f
         )
@@ -130,289 +118,47 @@ fun TestsScreen(
                     selected = selectedTab == idx,
                     onClick = { onSelectTab(idx) },
                     shape = SegmentedButtonDefaults.itemShape(index = idx, count = tabs.size),
+                    label = { Text(label, maxLines = 1) },
                     modifier = Modifier.testTag("tests_tab_$idx")
-                ) {
-                    Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                }
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-
-        if (selectedTab == 3) {
-            val sortedResults = remember(results) {
-                results.sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
-            }
-            LazyColumn(
-                contentPadding = PaddingValues(vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                if (sortedResults.isEmpty()) {
-                    item {
-                        EmptyStateCard(
-                            icon = Icons.Rounded.Star,
-                            title = "No test results yet",
-                            description = "Attempt any Daily Practice Set, Test Series, or Mock Test to see your online scorecard saved here.",
-                            actionLabel = "Start Daily Practice",
-                            onActionClick = { onStartQuiz(CoachingCurriculum.quizSets.first()) }
-                        )
-                    }
-                } else {
-                    items(sortedResults, key = { it.id.ifBlank { "${it.testId}_${it.score}_${it.createdAt}" } }) { result ->
-                        TestResultCard(result = result)
-                    }
-                }
-            }
-        } else {
-            val filterType = when (selectedTab) {
-                0 -> "DAILY_PRACTICE"
-                1 -> "TEST_SERIES"
-                else -> "MOCK_TEST"
-            }
-            val quizzes = CoachingCurriculum.quizSets.filter { it.testType == filterType }
-            LazyColumn(
-                contentPadding = PaddingValues(vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                items(quizzes, key = { it.id }) { quiz ->
-                    QuizCatalogCard(
-                        quiz = quiz,
-                        bestPercent = results.filter { it.testId == quiz.id }.maxOfOrNull { it.percentage.toInt() },
-                        onStart = { onStartQuiz(quiz) }
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun QuizCatalogCard(
-    quiz: QuizSet,
-    bestPercent: Int?,
-    onStart: () -> Unit
-) {
-    val icon = when (quiz.testType) {
-        "DAILY_PRACTICE" -> Icons.Rounded.Quiz
-        "TEST_SERIES" -> Icons.Rounded.Assignment
-        else -> Icons.Rounded.School
-    }
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    StatusPill(quiz.subject, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
-                    StatusPill(quiz.difficulty, SaffronContainer, OnSaffronContainer)
-                }
-                if (bestPercent != null) {
-                    StatusPill("Best $bestPercent%", EmeraldContainer, OnEmeraldContainer)
-                }
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(46.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.secondaryContainer),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = quiz.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = "${quiz.questions.size} Questions",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Timer,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Text(
-                                text = "${quiz.durationMinutes} min • Class ${quiz.classBand}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            }
-            Button(
-                onClick = onStart,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .testTag("start_quiz_${quiz.id}")
-            ) {
-                Text(if (bestPercent != null) "Attempt Again" else "Start Test")
-            }
-        }
-    }
-}
-
-@Composable
-private fun TestResultCard(result: TestResultRecord) {
-    val formatter = remember { SimpleDateFormat("dd MMM yyyy • hh:mm a", Locale.getDefault()) }
-    val dateText = formatter.format((result.createdAt ?: Timestamp.now()).toDate())
-    val pct = result.percentage.toInt()
-    val badgeBg = when {
-        pct >= 75 -> EmeraldContainer
-        pct >= 45 -> SaffronContainer
-        else -> LiveCrimsonContainer
-    }
-    val badgeFg = when {
-        pct >= 75 -> OnEmeraldContainer
-        pct >= 45 -> OnSaffronContainer
-        else -> OnLiveCrimsonContainer
-    }
-
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(54.dp)
-                    .clip(CircleShape)
-                    .background(badgeBg),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "$pct%",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = badgeFg
-                )
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    text = result.testTitle,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "${result.subject} • Score ${result.correctCount}/${result.totalQuestions} • Wrong ${result.wrongCount}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = dateText,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
-    }
-}
+        Spacer(Modifier.height(12.dp))
 
-@Composable
-private fun QuizRunnerScreen(
-    quiz: QuizSet,
-    onExit: () -> Unit,
-    onCompleteAndSave: (Int) -> Unit,
-    onViewResults: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    BackHandler(onBack = onExit)
-
-    var currentIndex by remember(quiz.id) { mutableIntStateOf(0) }
-    val selectedAnswers = remember(quiz.id) { mutableStateMapOf<Int, Int>() }
-    var submitted by remember(quiz.id) { mutableStateOf(false) }
-
-    val total = quiz.questions.size
-    val currentQuestion = quiz.questions[currentIndex]
-    val selectedOption = selectedAnswers[currentIndex]
-
-    val correctCount = quiz.questions.indices.count { i ->
-        selectedAnswers[i] == quiz.questions[i].correctIndex
-    }
-
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onExit) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = stringResource(R.string.cd_back)
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = quiz.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = if (submitted) "Test Completed & Saved" else "Question ${currentIndex + 1} of $total",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        if (!submitted) {
-            LinearProgressIndicator(
-                progress = { (currentIndex + 1f) / total.toFloat() },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(50))
+        when (selectedTab) {
+            0 -> QuizList(
+                quizzes = CoachingCurriculum.quizSets.filter { it.testType == "DAILY_PRACTICE" },
+                onStartQuiz = onStartQuiz
             )
 
+            1 -> QuizList(
+                quizzes = CoachingCurriculum.quizSets.filter { it.testType == "TEST_SERIES" },
+                onStartQuiz = onStartQuiz
+            )
+
+            2 -> QuizList(
+                quizzes = CoachingCurriculum.quizSets.filter { it.testType == "MOCK_TEST" },
+                onStartQuiz = onStartQuiz
+            )
+
+            else -> ResultsHistoryList(
+                results = results,
+                onTakeDailyTest = { onSelectTab(0) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuizList(
+    quizzes: List<QuizSet>,
+    onStartQuiz: (QuizSet) -> Unit
+) {
+    LazyColumn(
+        contentPadding = PaddingValues(bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        items(quizzes, key = { it.id }) { quiz ->
             Surface(
                 shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -420,65 +166,264 @@ private fun QuizRunnerScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        StatusPill(
+                            label = "${quiz.subject} • ${quiz.classBand}",
+                            containerColor = SaffronContainer,
+                            contentColor = OnSaffronContainer
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Timer,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = "${quiz.durationMinutes} min • ${quiz.questions.size} Qs",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Text(
+                        text = quiz.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Difficulty: ${quiz.difficulty}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Button(
+                        onClick = { onStartQuiz(quiz) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("start_quiz_${quiz.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("Start Online Test")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResultsHistoryList(
+    results: List<TestResultRecord>,
+    onTakeDailyTest: () -> Unit
+) {
+    val formatter = remember { SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()) }
+    val avg = if (results.isEmpty()) 0 else results.map { it.percentage }.average().toInt()
+    val best = results.maxOfOrNull { it.percentage } ?: 0
+
+    LazyColumn(
+        contentPadding = PaddingValues(bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                CoachingStatTile(
+                    value = "${results.size}",
+                    label = "Completed",
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f)
+                )
+                CoachingStatTile(
+                    value = "$avg%",
+                    label = "Average",
+                    accentColor = EmeraldPrimary,
+                    modifier = Modifier.weight(1f)
+                )
+                CoachingStatTile(
+                    value = "$best%",
+                    label = "Best Score",
+                    accentColor = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        if (results.isEmpty()) {
+            item {
+                EmptyStateCard(
+                    icon = Icons.Rounded.EmojiEvents,
+                    title = "No test results yet",
+                    description = "Attempt any Daily Practice set, Test Series, or Mock Test to record your score.",
+                    actionLabel = "Take Daily Practice",
+                    onActionClick = onTakeDailyTest
+                )
+            }
+        } else {
+            items(results, key = { it.id }) { res ->
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(EmeraldContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "${res.percentage}%",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = OnEmeraldContainer
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = res.quizTitle,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "${res.subject} • ${res.correctCount}/${res.totalCount} correct",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            val dateStr = res.createdAt?.toDate()?.let { formatter.format(it) } ?: "Just now"
+                            Text(
+                                text = dateStr,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuizAttemptScreen(
+    quiz: QuizSet,
+    onClose: () -> Unit,
+    onSubmitScore: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    BackHandler(onBack = onClose)
+
+    val selectedAnswers = remember(quiz.id) { mutableStateMapOf<Int, Int>() }
+    var currentIndex by remember(quiz.id) { mutableIntStateOf(0) }
+    var submitted by remember(quiz.id) { mutableStateOf(false) }
+
+    Column(modifier = modifier.fillMaxSize()) {
+        SubScreenTopBar(
+            title = quiz.title,
+            subtitleHindi = "${quiz.subject} • ${quiz.questions.size} Questions",
+            onBack = onClose
+        )
+
+        if (!submitted) {
+            val question = quiz.questions[currentIndex]
+            val selectedOpt = selectedAnswers[currentIndex]
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Question ${currentIndex + 1} of ${quiz.questions.size}",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                     StatusPill(
-                        label = quiz.subject,
+                        label = "${selectedAnswers.size}/${quiz.questions.size} Answered",
                         containerColor = SaffronContainer,
                         contentColor = OnSaffronContainer
                     )
-                    HindiText(
-                        text = currentQuestion.prompt,
-                        fontSize = 17.5f,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        currentQuestion.options.forEachIndexed { idx, opt ->
-                            val isSelected = selectedOption == idx
+                }
+                LinearProgressIndicator(
+                    progress = { (currentIndex + 1).toFloat() / quiz.questions.size.toFloat() },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        HindiText(
+                            text = question.prompt,
+                            fontSize = 16.5f,
+                            fontWeight = FontWeight.Bold
+                        )
+                        question.options.forEachIndexed { optIdx, optionText ->
+                            val isSelected = selectedOpt == optIdx
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                                else MaterialTheme.colorScheme.surfaceContainer,
+                                shape = MaterialTheme.shapes.medium,
+                                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
                                 border = BorderStroke(
-                                    if (isSelected) 2.dp else 1.dp,
-                                    if (isSelected) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.outlineVariant
+                                    1.dp,
+                                    if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .clickable { selectedAnswers[currentIndex] = idx }
-                                    .testTag("quiz_option_$idx")
+                                    .clip(MaterialTheme.shapes.medium)
+                                    .clickable { selectedAnswers[currentIndex] = optIdx }
+                                    .testTag("quiz_option_$optIdx")
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                                    modifier = Modifier.padding(14.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(28.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                if (isSelected) MaterialTheme.colorScheme.primary
-                                                else MaterialTheme.colorScheme.surfaceContainerLowest
-                                            ),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = ('A' + idx).toString(),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
+                                    Icon(
+                                        imageVector = if (isSelected) Icons.Rounded.RadioButtonChecked else Icons.Rounded.RadioButtonUnchecked,
+                                        contentDescription = null,
+                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                     HindiText(
-                                        text = opt,
+                                        text = optionText,
                                         fontSize = 14.5f,
                                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        modifier = Modifier.weight(1f)
                                     )
                                 }
                             }
@@ -488,127 +433,146 @@ private fun QuizRunnerScreen(
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                if (currentIndex > 0) {
-                    OutlinedButton(
-                        onClick = { currentIndex -= 1 },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                    ) {
-                        Text("Previous")
-                    }
+                OutlinedButton(
+                    onClick = { if (currentIndex > 0) currentIndex-- },
+                    enabled = currentIndex > 0,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                ) {
+                    Text("Previous")
                 }
-                if (currentIndex < total - 1) {
+                if (currentIndex < quiz.questions.lastIndex) {
                     Button(
-                        onClick = { currentIndex += 1 },
+                        onClick = { currentIndex++ },
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
-                            .testTag("quiz_next_button")
                     ) {
                         Text("Next")
                     }
                 } else {
                     Button(
                         onClick = {
+                            val correctCount = quiz.questions.indices.count { idx ->
+                                selectedAnswers[idx] == quiz.questions[idx].correctIndex
+                            }
                             submitted = true
-                            onCompleteAndSave(correctCount)
+                            onSubmitScore(correctCount)
                         },
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
-                            .testTag("quiz_submit_button")
+                            .testTag("submit_quiz_button")
                     ) {
                         Text("Submit Test")
                     }
                 }
             }
         } else {
-            val percentage = ((correctCount * 100.0) / total).toInt()
-            Surface(
-                shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = "$percentage%",
-                        style = MaterialTheme.typography.displaySmall,
-                        color = Color.White
-                    )
-                    Text(
-                        text = "Score: $correctCount / $total",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Color.White.copy(alpha = 0.92f)
-                    )
-                    HindiText(
-                        text = if (percentage >= 75) "शाबाश! बहुत बढ़िया तैयारी।" else "अच्छा प्रयास! व्याख्या देखकर पुनः अभ्यास करें।",
-                        color = Color.White.copy(alpha = 0.88f),
-                        fontSize = 13.5f
-                    )
-                }
+            val correctCount = quiz.questions.indices.count { idx ->
+                selectedAnswers[idx] == quiz.questions[idx].correctIndex
             }
+            val pct = ((correctCount * 100f) / quiz.questions.size.coerceAtLeast(1)).toInt()
 
-            quiz.questions.forEachIndexed { idx, q ->
-                val chosen = selectedAnswers[idx]
-                val isCorrect = chosen == q.correctIndex
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item {
+                    Surface(
+                        shape = MaterialTheme.shapes.extraLarge,
+                        color = EmeraldContainer,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        Column(
+                            modifier = Modifier.padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(
-                                imageVector = if (isCorrect) Icons.Rounded.CheckCircle else Icons.Rounded.Cancel,
+                                imageVector = Icons.Rounded.EmojiEvents,
                                 contentDescription = null,
-                                tint = if (isCorrect) EmeraldPrimary else LiveCrimson,
-                                modifier = Modifier.size(18.dp)
+                                tint = OnEmeraldContainer,
+                                modifier = Modifier.size(36.dp)
                             )
                             Text(
-                                text = "Q${idx + 1} • ${if (isCorrect) "Correct" else "Review"}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (isCorrect) EmeraldPrimary else LiveCrimson,
-                                fontWeight = FontWeight.SemiBold
+                                text = "Score: $correctCount / ${quiz.questions.size} ($pct%)",
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = OnEmeraldContainer
+                            )
+                            Text(
+                                text = "Result saved to your online dashboard!",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = OnEmeraldContainer.copy(alpha = 0.85f)
                             )
                         }
-                        HindiText(text = q.prompt, fontSize = 14f, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            text = "Correct Answer: ${q.options[q.correctIndex]}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = EmeraldPrimary,
-                            fontWeight = FontWeight.Medium
-                        )
-                        HindiText(
-                            text = "व्याख्या: ${q.explanation}",
-                            fontSize = 12.5f,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
                 }
-            }
 
-            Button(
-                onClick = onViewResults,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-            ) {
-                Text("View All Online Results")
+                items(quiz.questions.size) { idx ->
+                    val q = quiz.questions[idx]
+                    val chosen = selectedAnswers[idx]
+                    val isCorrect = chosen == q.correctIndex
+                    Surface(
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = null,
+                                    tint = if (isCorrect) EmeraldPrimary else MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = if (isCorrect) "Correct" else "Review Answer",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (isCorrect) EmeraldPrimary else MaterialTheme.colorScheme.error
+                                )
+                            }
+                            HindiText(text = "${idx + 1}. ${q.prompt}", fontSize = 14.5f, fontWeight = FontWeight.SemiBold)
+                            HindiText(
+                                text = "Correct: ${q.options[q.correctIndex]}",
+                                fontSize = 13f,
+                                color = EmeraldPrimary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            HindiText(
+                                text = q.explanation,
+                                fontSize = 12.5f,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                item {
+                    Button(
+                        onClick = onClose,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                    ) {
+                        Text("Back to Tests")
+                    }
+                }
             }
         }
     }

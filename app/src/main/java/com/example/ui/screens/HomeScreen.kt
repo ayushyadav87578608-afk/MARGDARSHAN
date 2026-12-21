@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material.icons.rounded.School
@@ -67,6 +68,7 @@ import com.example.data.FacultyMember
 import com.example.data.LiveClassSession
 import com.example.data.QuizSet
 import com.example.data.StudentProfile
+import com.example.data.StudyMaterialItem
 import com.example.ui.components.ClassBandFilterRow
 import com.example.ui.components.HindiText
 import com.example.ui.components.SectionHeader
@@ -76,9 +78,9 @@ import com.example.ui.theme.LiveCrimsonContainer
 import com.example.ui.theme.NavyDark
 import com.example.ui.theme.NavyPrimary
 import com.example.ui.theme.OnLiveCrimsonContainer
+import com.example.ui.theme.OnSaffronContainer
 import com.example.ui.theme.SaffronBright
 import com.example.ui.theme.SaffronContainer
-import com.example.ui.theme.OnSaffronContainer
 
 @Composable
 fun HomeScreen(
@@ -96,6 +98,7 @@ fun HomeScreen(
     onOpenNotices: () -> Unit,
     onOpenClassesRoadmap: () -> Unit,
     onOpenDashboard: () -> Unit,
+    onOpenPdf: (StudyMaterialItem) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val studentName = profile?.studentName?.ifBlank { fallbackName } ?: fallbackName
@@ -108,13 +111,13 @@ fun HomeScreen(
         }
     }
     val dailyQuiz = CoachingCurriculum.quizSets.first()
+    val featuredPdf = CoachingCurriculum.studyMaterials.firstOrNull { it.pdfUrl != null }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        // Branded Header
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -127,7 +130,7 @@ fun HomeScreen(
                     modifier = Modifier.weight(1f)
                 ) {
                     Image(
-                        painter = painterResource(id = R.drawable.ic_margdarshan_mark_1797652119416),
+                        painter = painterResource(id = R.drawable.margdarshan_emblem_1797863449780),
                         contentDescription = stringResource(R.string.cd_app_logo),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
@@ -185,7 +188,6 @@ fun HomeScreen(
             }
         }
 
-        // Hero Banner: Campus Image + Tagline + ₹99 Admission CTA
         item {
             Surface(
                 shape = MaterialTheme.shapes.extraLarge,
@@ -195,17 +197,17 @@ fun HomeScreen(
             ) {
                 Box(modifier = Modifier.fillMaxWidth()) {
                     Image(
-                        painter = painterResource(id = R.drawable.img_hero_campus_1797652120844),
+                        painter = painterResource(id = R.drawable.img_hero_campus_1797863467205),
                         contentDescription = stringResource(R.string.cd_hero_campus),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(212.dp)
+                            .height(216.dp)
                     )
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(212.dp)
+                            .height(216.dp)
                             .background(
                                 Brush.horizontalGradient(
                                     colors = listOf(
@@ -273,7 +275,6 @@ fun HomeScreen(
             }
         }
 
-        // Class Band Quick Filter
         item {
             ClassBandFilterRow(
                 selectedBand = selectedClassBand,
@@ -281,7 +282,6 @@ fun HomeScreen(
             )
         }
 
-        // Today's Live Classes Spotlight
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionHeader(
@@ -299,7 +299,6 @@ fun HomeScreen(
             }
         }
 
-        // Daily Practice Questions Banner
         item {
             Surface(
                 shape = MaterialTheme.shapes.large,
@@ -351,7 +350,66 @@ fun HomeScreen(
             }
         }
 
-        // Meet Our Faculty — Miss Nitu Yadav & Miss Shivani Yadav
+        if (featuredPdf != null) {
+            item {
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.large)
+                        .clickable { onOpenPdf(featuredPdf) }
+                        .testTag("home_featured_pdf_card")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(50.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PictureAsPdf,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            StatusPill(
+                                label = "Featured PDF • Class 10",
+                                containerColor = SaffronContainer,
+                                contentColor = OnSaffronContainer
+                            )
+                            HindiText(
+                                text = featuredPdf.title,
+                                fontSize = 14.5f,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
+                            )
+                            HindiText(
+                                text = "दो चर वाले रैखिक समीकरण युग्म • ऐप में पढ़ें",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 12f,
+                                maxLines = 1
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+        }
+
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionHeader(
@@ -373,7 +431,6 @@ fun HomeScreen(
             }
         }
 
-        // All 15 App Features Quick Access Grid
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionHeader(
@@ -381,7 +438,7 @@ fun HomeScreen(
                     subtitleHindi = "कक्षा 1 से 12 तक की संपूर्ण सुविधाएँ"
                 )
                 val shortcuts = listOf(
-                    QuickShortcut("Admission ₹99", "ऑनलाइन नामांकन", Icons.Rounded.Badge, onOpenAdmission),
+                    QuickShortcut("Admission ₹99", "UPI / QR नामांकन", Icons.Rounded.Badge, onOpenAdmission),
                     QuickShortcut("Video Lectures", "वीडियो देखें", Icons.Rounded.PlayCircle, { onOpenLearnTab(1) }),
                     QuickShortcut("Notes & PDF", "स्टडी मटेरियल", Icons.Rounded.Description, { onOpenLearnTab(2) }),
                     QuickShortcut("Test Series", "ऑनलाइन टेस्ट", Icons.Rounded.Assignment, { onOpenTestsTab(1) }),
@@ -410,7 +467,6 @@ fun HomeScreen(
             }
         }
 
-        // Special Preparation Banner (Hindi, Maths & All Subjects)
         item {
             Surface(
                 shape = MaterialTheme.shapes.large,
@@ -454,7 +510,6 @@ fun HomeScreen(
             }
         }
 
-        // Closing Motto Footer
         item {
             Surface(
                 shape = MaterialTheme.shapes.large,

@@ -6,27 +6,27 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoStories
-import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.Quiz
-import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.School
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -62,13 +62,15 @@ import com.example.ui.components.HindiText
 import com.example.ui.components.StatusPill
 import com.example.ui.theme.NavyDark
 import com.example.ui.theme.NavyPrimary
+import com.example.ui.theme.OnSaffronContainer
 import com.example.ui.theme.SaffronBright
 import com.example.ui.theme.SaffronContainer
-import com.example.ui.theme.OnSaffronContainer
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AuthScreen(
-    onAuthSuccess: () -> Unit
+    onAuthSuccess: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -80,253 +82,170 @@ fun AuthScreen(
         attemptAutoSignIn(
             context = context,
             credentialManager = credentialManager,
-            scope = scope,
             onAuthSuccess = onAuthSuccess,
-            onUnauthenticated = { /* Ready for interactive sign-in */ }
+            onUnauthenticated = {},
+            scope = scope
         )
     }
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(NavyDark, NavyPrimary, Color(0xFF203763))
-                )
-            )
+            .background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.safeDrawing),
+        contentAlignment = Alignment.Center
     ) {
         Column(
             modifier = Modifier
+                .widthIn(max = 520.dp)
                 .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(horizontal = 20.dp, vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            Spacer(Modifier.height(8.dp))
-
-            // Hero Card with Campus Photography & Emblem Overlap
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 520.dp)
-            ) {
-                Surface(
-                    shape = MaterialTheme.shapes.extraLarge,
-                    color = Color.White.copy(alpha = 0.08f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Box(modifier = Modifier.height(210.dp)) {
-                        Image(
-                            painter = painterResource(id = R.drawable.img_hero_campus_1797652120844),
-                            contentDescription = stringResource(R.string.cd_hero_campus),
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(
-                                    Brush.verticalGradient(
-                                        colors = listOf(
-                                            Color.Transparent,
-                                            NavyDark.copy(alpha = 0.88f)
-                                        )
-                                    )
-                                )
-                        )
-                        Row(
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            StatusPill(
-                                label = "Online Admission ₹99",
-                                containerColor = SaffronBright,
-                                contentColor = NavyDark
-                            )
-                        }
-                        Row(
-                            modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.ic_margdarshan_mark_1797652119416),
-                                contentDescription = stringResource(R.string.cd_app_logo),
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(54.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                            )
-                            Column {
-                                Text(
-                                    text = "MARGDARSHAN",
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    color = Color.White
-                                )
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.LocationOn,
-                                        contentDescription = null,
-                                        tint = SaffronBright,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Text(
-                                        text = "COACHING • BHAGWATPUR, SUPAUL",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = Color.White.copy(alpha = 0.9f)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(22.dp))
-
-            // Taglines
-            HindiText(
-                text = stringResource(R.string.coaching_tagline),
-                color = SaffronBright,
-                fontSize = 18f,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(6.dp))
-            HindiText(
-                text = stringResource(R.string.coaching_promise),
-                color = Color.White,
-                fontSize = 22f,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = stringResource(R.string.auth_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.8f),
-                textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(max = 460.dp)
-            )
-
-            Spacer(Modifier.height(20.dp))
-
-            // Key Feature Highlights
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 520.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                AuthHighlightPill(
-                    icon = Icons.Rounded.LiveTv,
-                    title = "Live Classes",
-                    subtitle = "Class 1–12",
-                    modifier = Modifier.weight(1f)
-                )
-                AuthHighlightPill(
-                    icon = Icons.Rounded.AutoStories,
-                    title = "PDF Notes",
-                    subtitle = "All Subjects",
-                    modifier = Modifier.weight(1f)
-                )
-                AuthHighlightPill(
-                    icon = Icons.Rounded.Quiz,
-                    title = "Test Series",
-                    subtitle = "Instant Result",
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            Spacer(Modifier.height(18.dp))
-
-            // Faculty Preview Card
             Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 520.dp),
-                shape = MaterialTheme.shapes.large,
-                color = Color.White.copy(alpha = 0.09f),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
+                shape = MaterialTheme.shapes.extraLarge,
+                color = NavyPrimary,
+                shadowElevation = 4.dp,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    FacultyBadgeMini(
-                        avatarRes = R.drawable.img_teacher_nitu_photo,
-                        name = "Miss Nitu Yadav",
-                        subject = "Hindi, Math & Foundation"
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Image(
+                        painter = painterResource(id = R.drawable.img_hero_campus_1797863467205),
+                        contentDescription = stringResource(R.string.cd_hero_campus),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(210.dp)
                     )
                     Box(
                         modifier = Modifier
-                            .width(1.dp)
-                            .height(42.dp)
-                            .background(Color.White.copy(alpha = 0.18f))
+                            .fillMaxWidth()
+                            .height(210.dp)
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        NavyDark.copy(alpha = 0.65f),
+                                        NavyDark.copy(alpha = 0.92f)
+                                    )
+                                )
+                            )
                     )
-                    FacultyBadgeMini(
-                        avatarRes = R.drawable.img_teacher_shivani_photo,
-                        name = "Miss Shivani Yadav",
-                        subject = "Science & SST"
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.margdarshan_emblem_1797863449780),
+                            contentDescription = stringResource(R.string.cd_app_logo),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                        )
+                        Text(
+                            text = "MARGDARSHAN COACHING",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.LocationOn,
+                                contentDescription = null,
+                                tint = SaffronBright,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "BHAGWATPUR, SUPAUL",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = SaffronBright
+                            )
+                        }
+                        HindiText(
+                            text = stringResource(R.string.coaching_tagline),
+                            color = Color.White.copy(alpha = 0.92f),
+                            fontSize = 14f,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                 }
             }
 
-            Spacer(Modifier.height(26.dp))
-
-            // Sign-In Action Card
             Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 520.dp),
-                shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.surfaceContainerLowest
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier.padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    StatusPill(
+                        label = "मात्र ₹99 में ऑनलाइन नामांकन • Classes 1–12",
+                        containerColor = SaffronContainer,
+                        contentColor = OnSaffronContainer
+                    )
+                    HindiText(
+                        text = stringResource(R.string.coaching_promise),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 19f,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = stringResource(R.string.auth_subtitle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FeatureBadge("Live & Video Classes")
+                        FeatureBadge("Notes & Bihar Board PDF")
+                        FeatureBadge("Online Tests & Results")
+                        FeatureBadge("Doubt Support")
+                    }
                     Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainer)
+                            .padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.VerifiedUser,
+                            imageVector = Icons.Rounded.School,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.tertiary,
-                            modifier = Modifier.size(18.dp)
+                            tint = MaterialTheme.colorScheme.primary
                         )
-                        Text(
-                            text = "Student Portal Sign-In",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                        Column {
+                            Text(
+                                text = "Faculty Mentors",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "Miss Nitu Yadav (Hindi, Math, Foundation) • Miss Shivani Yadav (Science, SST)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = "Your admissions, test scores, fee ledger, and doubts sync securely with your Google account.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
 
-                    if (errorMessage != null) {
-                        Spacer(Modifier.height(12.dp))
+                    if (!errorMessage.isNullOrBlank()) {
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = MaterialTheme.shapes.small,
                             color = MaterialTheme.colorScheme.errorContainer,
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -334,13 +253,10 @@ fun AuthScreen(
                                 text = errorMessage.orEmpty(),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onErrorContainer,
-                                modifier = Modifier.padding(10.dp),
-                                textAlign = TextAlign.Center
+                                modifier = Modifier.padding(12.dp)
                             )
                         }
                     }
-
-                    Spacer(Modifier.height(16.dp))
 
                     Button(
                         onClick = {
@@ -349,7 +265,6 @@ fun AuthScreen(
                             onGoogleSignInClicked(
                                 context = context,
                                 credentialManager = credentialManager,
-                                scope = scope,
                                 onAuthSuccess = {
                                     isLoading = false
                                     onAuthSuccess()
@@ -358,17 +273,18 @@ fun AuthScreen(
                                     isLoading = false
                                     errorMessage = msg
                                 },
+                                scope = scope,
                                 onAuthCancelled = {
                                     isLoading = false
                                 }
                             )
                         },
                         enabled = !isLoading,
-                        shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary
                         ),
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp)
@@ -380,105 +296,43 @@ fun AuthScreen(
                                 color = MaterialTheme.colorScheme.onPrimary,
                                 strokeWidth = 2.dp
                             )
-                            Spacer(Modifier.width(10.dp))
-                            Text("Signing in…")
                         } else {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(Modifier.width(10.dp))
                             Text(
                                 text = stringResource(R.string.sign_in_google),
-                                style = MaterialTheme.typography.labelLarge
+                                style = MaterialTheme.typography.titleSmall
                             )
                         }
                     }
-                    Spacer(Modifier.height(10.dp))
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = SaffronContainer
-                    ) {
-                        HindiText(
-                            text = stringResource(R.string.coaching_motto),
-                            color = OnSaffronContainer,
-                            fontSize = 12f,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                        )
-                    }
                 }
             }
-            Spacer(Modifier.height(16.dp))
+
+            HindiText(
+                text = stringResource(R.string.coaching_motto),
+                color = MaterialTheme.colorScheme.secondary,
+                fontSize = 15f,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }
 
 @Composable
-private fun AuthHighlightPill(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    title: String,
-    subtitle: String,
-    modifier: Modifier = Modifier
-) {
+private fun FeatureBadge(text: String) {
     Surface(
-        modifier = modifier,
-        shape = MaterialTheme.shapes.medium,
-        color = Color.White.copy(alpha = 0.08f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.primaryContainer
     ) {
-        Column(
-            modifier = Modifier.padding(10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = SaffronBright,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelMedium,
-                color = Color.White,
-                maxLines = 1
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = Color.White.copy(alpha = 0.72f),
-                maxLines = 1
-            )
-        }
-    }
-}
-
-@Composable
-private fun FacultyBadgeMini(
-    avatarRes: Int,
-    name: String,
-    subject: String
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Image(
-            painter = painterResource(id = avatarRes),
-            contentDescription = name,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
         )
-        Column {
-            Text(
-                text = name,
-                style = MaterialTheme.typography.labelMedium,
-                color = Color.White,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = subject,
-                style = MaterialTheme.typography.labelSmall,
-                color = SaffronBright
-            )
-        }
     }
 }

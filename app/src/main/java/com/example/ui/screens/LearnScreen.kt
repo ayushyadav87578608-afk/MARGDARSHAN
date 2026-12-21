@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsNone
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Schedule
@@ -85,6 +86,7 @@ fun LearnScreen(
     onToggleBookmark: (resourceId: String, title: String, type: String, subject: String, existing: StudyProgressRecord?) -> Unit,
     onToggleCompleted: (resourceId: String, title: String, type: String, subject: String, existing: StudyProgressRecord?) -> Unit,
     onAskTeacherDoubt: (String) -> Unit,
+    onOpenPdf: (StudyMaterialItem) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val progressById = remember(progressRecords) {
@@ -120,91 +122,112 @@ fun LearnScreen(
                     selected = selectedTab == idx,
                     onClick = { onSelectTab(idx) },
                     shape = SegmentedButtonDefaults.itemShape(index = idx, count = tabs.size),
+                    label = { Text(label, maxLines = 1) },
                     modifier = Modifier.testTag("learn_tab_$idx")
-                ) {
-                    Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                }
+                )
             }
         }
-
         Spacer(Modifier.height(10.dp))
+
         ClassBandFilterRow(
             selectedBand = selectedClassBand,
             onSelectBand = onSelectClassBand
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
 
         when (selectedTab) {
             0 -> {
-                val liveList = CoachingCurriculum.liveClasses.filter {
+                val liveItems = CoachingCurriculum.liveClasses.filter {
                     selectedClassBand == "ALL" || it.classBand == selectedClassBand
                 }
                 LazyColumn(
-                    contentPadding = PaddingValues(vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxSize()
+                    contentPadding = PaddingValues(bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    if (liveList.isEmpty()) {
+                    if (liveItems.isEmpty()) {
                         item {
                             EmptyStateCard(
                                 icon = Icons.Rounded.LiveTv,
-                                title = "No live batch in this filter",
-                                description = "Switch to All (1–12) to view today's live sessions with Miss Nitu Yadav & Miss Shivani Yadav.",
+                                title = "No live sessions in this band",
+                                description = "Select 'All (1–12)' to view all scheduled live batches.",
                                 actionLabel = "Show All Classes",
                                 onActionClick = { onSelectClassBand("ALL") }
                             )
                         }
                     } else {
-                        items(liveList, key = { it.id }) { session ->
+                        items(liveItems, key = { it.id }) { session ->
+                            val record = progressById[session.id]
                             LiveClassCard(
                                 session = session,
-                                progress = progressById[session.id],
+                                isBookmarked = record?.bookmarked == true,
+                                isCompleted = record?.completed == true,
                                 onToggleRemind = {
                                     onToggleBookmark(
-                                        session.id, session.title, "LIVE_CLASS", session.subject,
-                                        progressById[session.id]
+                                        session.id,
+                                        session.title,
+                                        "LIVE_CLASS",
+                                        session.subject,
+                                        record
                                     )
                                 },
                                 onToggleAttended = {
                                     onToggleCompleted(
-                                        session.id, session.title, "LIVE_CLASS", session.subject,
-                                        progressById[session.id]
+                                        session.id,
+                                        session.title,
+                                        "LIVE_CLASS",
+                                        session.subject,
+                                        record
                                     )
-                                }
+                                },
+                                onAskDoubt = { onAskTeacherDoubt(session.teacherName) }
                             )
                         }
                     }
                 }
             }
+
             1 -> {
                 val videos = CoachingCurriculum.videoLectures.filter {
                     selectedClassBand == "ALL" || it.classBand == selectedClassBand
                 }
                 LazyColumn(
-                    contentPadding = PaddingValues(vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxSize()
+                    contentPadding = PaddingValues(bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     if (videos.isEmpty()) {
                         item {
                             EmptyStateCard(
                                 icon = Icons.Rounded.PlayArrow,
-                                title = "No videos for this class filter",
-                                description = "Explore recorded lectures for Classes 1 to 12 across Hindi, Maths, Science & SST.",
-                                actionLabel = "Show All Videos",
+                                title = "No video lectures in this band",
+                                description = "Tap below to view lectures for all classes 1 to 12.",
+                                actionLabel = "Show All Classes",
                                 onActionClick = { onSelectClassBand("ALL") }
                             )
                         }
                     } else {
                         items(videos, key = { it.id }) { video ->
+                            val record = progressById[video.id]
                             VideoLectureCard(
                                 video = video,
-                                progress = progressById[video.id],
+                                isBookmarked = record?.bookmarked == true,
+                                isCompleted = record?.completed == true,
                                 onOpen = { activeVideo = video },
                                 onToggleBookmark = {
                                     onToggleBookmark(
-                                        video.id, video.title, "VIDEO", video.subject,
-                                        progressById[video.id]
+                                        video.id,
+                                        video.title,
+                                        "VIDEO",
+                                        video.subject,
+                                        record
+                                    )
+                                },
+                                onToggleCompleted = {
+                                    onToggleCompleted(
+                                        video.id,
+                                        video.title,
+                                        "VIDEO",
+                                        video.subject,
+                                        record
                                     )
                                 }
                             )
@@ -212,35 +235,55 @@ fun LearnScreen(
                     }
                 }
             }
+
             else -> {
-                val notes = CoachingCurriculum.studyMaterials.filter {
+                val materials = CoachingCurriculum.studyMaterials.filter {
                     selectedClassBand == "ALL" || it.classBand == selectedClassBand
                 }
                 LazyColumn(
-                    contentPadding = PaddingValues(vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxSize()
+                    contentPadding = PaddingValues(bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    if (notes.isEmpty()) {
+                    if (materials.isEmpty()) {
                         item {
                             EmptyStateCard(
                                 icon = Icons.Rounded.Description,
-                                title = "No PDF notes in this class filter",
-                                description = "Switch to All (1–12) to browse all bilingual study materials and formula sheets.",
+                                title = "No PDF notes in this band",
+                                description = "Switch to 'All (1–12)' to browse Bihar Board & coaching PDF notes.",
                                 actionLabel = "Show All Notes",
                                 onActionClick = { onSelectClassBand("ALL") }
                             )
                         }
                     } else {
-                        items(notes, key = { it.id }) { item ->
+                        items(materials, key = { it.id }) { item ->
+                            val record = progressById[item.id]
                             StudyMaterialCard(
                                 item = item,
-                                progress = progressById[item.id],
-                                onOpen = { activeNote = item },
+                                isBookmarked = record?.bookmarked == true,
+                                isCompleted = record?.completed == true,
+                                onOpen = {
+                                    if (item.pdfUrl != null) {
+                                        onOpenPdf(item)
+                                    } else {
+                                        activeNote = item
+                                    }
+                                },
                                 onToggleBookmark = {
                                     onToggleBookmark(
-                                        item.id, item.title, "NOTE", item.subject,
-                                        progressById[item.id]
+                                        item.id,
+                                        item.title,
+                                        "NOTE",
+                                        item.subject,
+                                        record
+                                    )
+                                },
+                                onToggleCompleted = {
+                                    onToggleCompleted(
+                                        item.id,
+                                        item.title,
+                                        "NOTE",
+                                        item.subject,
+                                        record
                                     )
                                 }
                             )
@@ -251,13 +294,12 @@ fun LearnScreen(
         }
     }
 
-    // Video Lesson Detail Sheet
-    activeVideo?.let { video ->
-        val prog = progressById[video.id]
+    val selectedVideo = activeVideo
+    if (selectedVideo != null) {
+        val record = progressById[selectedVideo.id]
         ModalBottomSheet(
             onDismissRequest = { activeVideo = null },
-            sheetState = sheetState,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+            sheetState = sheetState
         ) {
             Column(
                 modifier = Modifier
@@ -265,23 +307,23 @@ fun LearnScreen(
                     .padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatusPill(video.subject, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
-                    StatusPill("Class ${video.classBand}", SaffronContainer, OnSaffronContainer)
-                    StatusPill(video.durationLabel, MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                StatusPill(
+                    label = "${selectedVideo.subject} • ${selectedVideo.durationLabel}",
+                    containerColor = SaffronContainer,
+                    contentColor = OnSaffronContainer
+                )
                 HindiText(
-                    text = video.title,
+                    text = selectedVideo.title,
                     fontSize = 19f,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "${video.chapter} • Taught by ${video.teacherName}",
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = "${selectedVideo.chapter} • Taught by ${selectedVideo.teacherName}",
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Surface(
-                    shape = MaterialTheme.shapes.medium,
+                    shape = MaterialTheme.shapes.large,
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -290,15 +332,14 @@ fun LearnScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "Lesson Key Points",
+                            text = "Key Revision Points",
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.primary
                         )
-                        video.keyPoints.forEachIndexed { i, point ->
+                        selectedVideo.keyPoints.forEachIndexed { idx, pt ->
                             HindiText(
-                                text = "${i + 1}. $point",
-                                fontSize = 13f,
-                                color = MaterialTheme.colorScheme.onSurface
+                                text = "${idx + 1}. $pt",
+                                fontSize = 13.5f
                             )
                         }
                     }
@@ -310,29 +351,29 @@ fun LearnScreen(
                     Button(
                         onClick = {
                             onToggleCompleted(
-                                video.id, video.title, "VIDEO", video.subject, prog
+                                selectedVideo.id,
+                                selectedVideo.title,
+                                "VIDEO",
+                                selectedVideo.subject,
+                                record
                             )
                         },
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
                     ) {
-                        Icon(
-                            imageVector = if (prog?.completed == true) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (prog?.completed == true) "Completed" else "Mark Watched")
+                        Text(if (record?.completed == true) "Completed" else "Mark Watched")
                     }
                     OutlinedButton(
                         onClick = {
                             activeVideo = null
-                            onAskTeacherDoubt(video.teacherName)
+                            onAskTeacherDoubt(selectedVideo.teacherName)
                         },
-                        modifier = Modifier.height(48.dp)
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
                     ) {
-                        Text("Ask Doubt")
+                        Text("Ask Teacher")
                     }
                 }
                 Spacer(Modifier.height(16.dp))
@@ -340,13 +381,12 @@ fun LearnScreen(
         }
     }
 
-    // Study Material Reader Sheet
-    activeNote?.let { note ->
-        val prog = progressById[note.id]
+    val selectedNote = activeNote
+    if (selectedNote != null) {
+        val record = progressById[selectedNote.id]
         ModalBottomSheet(
             onDismissRequest = { activeNote = null },
-            sheetState = sheetState,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+            sheetState = sheetState
         ) {
             Column(
                 modifier = Modifier
@@ -354,22 +394,23 @@ fun LearnScreen(
                     .padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatusPill(note.formatLabel, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
-                    StatusPill("${note.pagesCount} pages", SaffronContainer, OnSaffronContainer)
-                }
+                StatusPill(
+                    label = "${selectedNote.formatLabel} • ${selectedNote.pagesCount} pages",
+                    containerColor = SaffronContainer,
+                    contentColor = OnSaffronContainer
+                )
                 HindiText(
-                    text = note.title,
+                    text = selectedNote.title,
                     fontSize = 19f,
                     fontWeight = FontWeight.Bold
                 )
                 HindiText(
-                    text = note.summaryHindi,
+                    text = selectedNote.summaryHindi,
                     fontSize = 13.5f,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Surface(
-                    shape = MaterialTheme.shapes.medium,
+                    shape = MaterialTheme.shapes.large,
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -382,47 +423,29 @@ fun LearnScreen(
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.primary
                         )
-                        note.keyHighlights.forEach { bullet ->
+                        selectedNote.keyHighlights.forEachIndexed { idx, pt ->
                             HindiText(
-                                text = "• $bullet",
-                                fontSize = 13f,
-                                color = MaterialTheme.colorScheme.onSurface
+                                text = "${idx + 1}. $pt",
+                                fontSize = 13.5f
                             )
                         }
                     }
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Button(
-                        onClick = {
-                            onToggleCompleted(
-                                note.id, note.title, "NOTE", note.subject, prog
-                            )
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                    ) {
-                        Text(if (prog?.completed == true) "Reviewed" else "Mark Read")
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            onToggleBookmark(
-                                note.id, note.title, "NOTE", note.subject, prog
-                            )
-                        },
-                        modifier = Modifier.height(48.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (prog?.bookmarked == true) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                Button(
+                    onClick = {
+                        onToggleCompleted(
+                            selectedNote.id,
+                            selectedNote.title,
+                            "NOTE",
+                            selectedNote.subject,
+                            record
                         )
-                        Spacer(Modifier.width(4.dp))
-                        Text(if (prog?.bookmarked == true) "Saved" else "Save")
-                    }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                ) {
+                    Text(if (record?.completed == true) "Reviewed" else "Mark Notes Read")
                 }
                 Spacer(Modifier.height(16.dp))
             }
@@ -433,22 +456,23 @@ fun LearnScreen(
 @Composable
 private fun LiveClassCard(
     session: LiveClassSession,
-    progress: StudyProgressRecord?,
+    isBookmarked: Boolean,
+    isCompleted: Boolean,
     onToggleRemind: () -> Unit,
-    onToggleAttended: () -> Unit
+    onToggleAttended: () -> Unit,
+    onAskDoubt: () -> Unit
 ) {
     Surface(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(
             1.dp,
-            if (session.isLiveNow) LiveCrimson.copy(alpha = 0.45f)
-            else MaterialTheme.colorScheme.outlineVariant
+            if (session.isLiveNow) LiveCrimson.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outlineVariant
         ),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
@@ -456,25 +480,35 @@ private fun LiveClassCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (session.isLiveNow) {
-                    StatusPill("LIVE NOW", LiveCrimsonContainer, OnLiveCrimsonContainer, LiveCrimson)
-                } else {
-                    StatusPill("Class ${session.classBand}", SaffronContainer, OnSaffronContainer)
-                }
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Schedule,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(14.dp)
-                    )
+                    if (session.isLiveNow) {
+                        StatusPill(
+                            label = "LIVE NOW",
+                            containerColor = LiveCrimsonContainer,
+                            contentColor = OnLiveCrimsonContainer,
+                            leadingDotColor = LiveCrimson
+                        )
+                    } else {
+                        StatusPill(
+                            label = "Class ${session.classBand}",
+                            containerColor = SaffronContainer,
+                            contentColor = OnSaffronContainer
+                        )
+                    }
                     Text(
-                        text = "${session.scheduleText} • ${session.durationMinutes}m",
+                        text = "${session.durationMinutes} min",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(onClick = onToggleRemind) {
+                    Icon(
+                        imageVector = if (isBookmarked) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationsNone,
+                        contentDescription = "Remind me",
+                        tint = if (isBookmarked) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -484,34 +518,55 @@ private fun LiveClassCard(
                 color = MaterialTheme.colorScheme.onSurface
             )
             HindiText(
-                text = "${session.titleHindi} • ${session.teacherName}",
-                fontSize = 12.5f,
+                text = session.titleHindi,
+                fontSize = 13f,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Schedule,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = "${session.scheduleText} • ${session.teacherName}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Button(
                     onClick = onToggleAttended,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (progress?.completed == true) EmeraldContainer
-                        else MaterialTheme.colorScheme.primary,
-                        contentColor = if (progress?.completed == true) OnEmeraldContainer
-                        else MaterialTheme.colorScheme.onPrimary
+                        containerColor = if (isCompleted) EmeraldContainer else MaterialTheme.colorScheme.primary,
+                        contentColor = if (isCompleted) OnEmeraldContainer else MaterialTheme.colorScheme.onPrimary
                     ),
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp)
                 ) {
-                    Text(if (progress?.completed == true) "Attended" else if (session.isLiveNow) "Mark Joined" else "Mark Ready")
-                }
-                IconButton(onClick = onToggleRemind) {
                     Icon(
-                        imageVector = if (progress?.bookmarked == true) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationsNone,
-                        contentDescription = stringResource(R.string.cd_bookmark),
-                        tint = if (progress?.bookmarked == true) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
+                        imageVector = if (isCompleted) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
                     )
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (isCompleted) "Attended" else "Mark Attended")
+                }
+                OutlinedButton(
+                    onClick = onAskDoubt,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                ) {
+                    Text("Ask Doubt")
                 }
             }
         }
@@ -521,9 +576,11 @@ private fun LiveClassCard(
 @Composable
 private fun VideoLectureCard(
     video: VideoLecture,
-    progress: StudyProgressRecord?,
+    isBookmarked: Boolean,
+    isCompleted: Boolean,
     onOpen: () -> Unit,
-    onToggleBookmark: () -> Unit
+    onToggleBookmark: () -> Unit,
+    onToggleCompleted: () -> Unit
 ) {
     Surface(
         shape = MaterialTheme.shapes.large,
@@ -534,54 +591,61 @@ private fun VideoLectureCard(
             .clip(MaterialTheme.shapes.large)
             .clickable(onClick = onOpen)
     ) {
-        Row(
+        Column(
             modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Box(
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                StatusPill(
+                    label = "${video.subject} • Class ${video.classBand}",
+                    containerColor = SaffronContainer,
+                    contentColor = OnSaffronContainer
+                )
+                Row {
+                    IconButton(onClick = onToggleCompleted) {
+                        Icon(
+                            imageVector = if (isCompleted) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                            contentDescription = stringResource(R.string.cd_mark_complete),
+                            tint = if (isCompleted) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = onToggleBookmark) {
+                        Icon(
+                            imageVector = if (isBookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                            contentDescription = stringResource(R.string.cd_bookmark),
+                            tint = if (isBookmarked) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+            HindiText(
+                text = video.title,
+                fontSize = 15.5f,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2
+            )
+            Text(
+                text = "${video.chapter} • ${video.teacherName} • ${video.durationLabel}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Button(
+                onClick = onOpen,
                 modifier = Modifier
-                    .size(54.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(
-                        if (progress?.completed == true) EmeraldContainer
-                        else MaterialTheme.colorScheme.primaryContainer
-                    ),
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .height(48.dp)
             ) {
                 Icon(
-                    imageVector = if (progress?.completed == true) Icons.Rounded.CheckCircle else Icons.Rounded.PlayArrow,
+                    imageVector = Icons.Rounded.PlayArrow,
                     contentDescription = null,
-                    tint = if (progress?.completed == true) OnEmeraldContainer else MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(18.dp)
                 )
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                HindiText(
-                    text = video.title,
-                    fontSize = 14.5f,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2
-                )
-                Text(
-                    text = "${video.subject} • Class ${video.classBand} • ${video.durationLabel}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = video.teacherName,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.secondary
-                )
-            }
-            IconButton(onClick = onToggleBookmark) {
-                Icon(
-                    imageVector = if (progress?.bookmarked == true) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                    contentDescription = stringResource(R.string.cd_bookmark),
-                    tint = if (progress?.bookmarked == true) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Spacer(Modifier.width(6.dp))
+                Text("Open Lecture Summary")
             }
         }
     }
@@ -590,60 +654,92 @@ private fun VideoLectureCard(
 @Composable
 private fun StudyMaterialCard(
     item: StudyMaterialItem,
-    progress: StudyProgressRecord?,
+    isBookmarked: Boolean,
+    isCompleted: Boolean,
     onOpen: () -> Unit,
-    onToggleBookmark: () -> Unit
+    onToggleBookmark: () -> Unit,
+    onToggleCompleted: () -> Unit
 ) {
     Surface(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(
+            1.dp,
+            if (item.pdfUrl != null) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+            else MaterialTheme.colorScheme.outlineVariant
+        ),
         modifier = Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.large)
             .clickable(onClick = onOpen)
+            .testTag("study_material_${item.id}")
     ) {
-        Row(
+        Column(
             modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(52.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(SaffronContainer),
-                contentAlignment = Alignment.Center
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Description,
-                    contentDescription = null,
-                    tint = OnSaffronContainer,
-                    modifier = Modifier.size(26.dp)
-                )
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                HindiText(
-                    text = item.title,
-                    fontSize = 14.5f,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2
-                )
-                Text(
-                    text = "${item.formatLabel} • Class ${item.classBand} • ${item.pagesCount} pages",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (progress?.completed == true) {
-                    StatusPill("Reviewed", EmeraldContainer, OnEmeraldContainer)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    StatusPill(
+                        label = item.formatLabel,
+                        containerColor = if (item.pdfUrl != null) MaterialTheme.colorScheme.primaryContainer else SaffronContainer,
+                        contentColor = if (item.pdfUrl != null) MaterialTheme.colorScheme.onPrimaryContainer else OnSaffronContainer
+                    )
+                    Text(
+                        text = "${item.pagesCount} pages",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Row {
+                    IconButton(onClick = onToggleCompleted) {
+                        Icon(
+                            imageVector = if (isCompleted) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                            contentDescription = stringResource(R.string.cd_mark_complete),
+                            tint = if (isCompleted) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = onToggleBookmark) {
+                        Icon(
+                            imageVector = if (isBookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                            contentDescription = stringResource(R.string.cd_bookmark),
+                            tint = if (isBookmarked) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
-            IconButton(onClick = onToggleBookmark) {
+            HindiText(
+                text = item.title,
+                fontSize = 15.5f,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2
+            )
+            HindiText(
+                text = item.summaryHindi,
+                fontSize = 13f,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 3
+            )
+            Button(
+                onClick = onOpen,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+            ) {
                 Icon(
-                    imageVector = if (progress?.bookmarked == true) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                    contentDescription = stringResource(R.string.cd_bookmark),
-                    tint = if (progress?.bookmarked == true) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
+                    imageVector = if (item.pdfUrl != null) Icons.Rounded.PictureAsPdf else Icons.Rounded.Description,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
                 )
+                Spacer(Modifier.width(6.dp))
+                Text(if (item.pdfUrl != null) stringResource(R.string.pdf_open_in_app) else "Read Chapter Notes")
             }
         }
     }

@@ -145,31 +145,22 @@ class MargdarshanViewModel(
         className: String,
         medium: String,
         subjects: List<String>,
+        paymentMode: String,
         paymentReference: String,
         onSuccess: () -> Unit
     ) {
         _isSubmitting.value = true
         viewModelScope.launch {
             val result = repository.submitAdmission(
-                studentName, guardianName, phone, className, medium, subjects, paymentReference
+                studentName, guardianName, phone, className, medium, subjects, paymentMode, paymentReference
             )
             _isSubmitting.value = false
             result.onSuccess {
-                _snackbarMessage.value = "Admission saved! मात्र ₹99 ऑनलाइन नामांकन दर्ज हो गया।"
+                _snackbarMessage.value = "Admission confirmed! मात्र ₹99 ऑनलाइन नामांकन सफल रहा।"
                 onSuccess()
             }.onFailure {
                 _snackbarMessage.value = it.localizedMessage ?: "Admission could not be saved."
             }
-        }
-    }
-
-    fun updateAdmissionReference(admissionId: String, paymentReference: String) {
-        _isSubmitting.value = true
-        viewModelScope.launch {
-            val result = repository.updateAdmissionReference(admissionId, paymentReference)
-            _isSubmitting.value = false
-            result.onSuccess { _snackbarMessage.value = "Admission payment reference updated." }
-                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Update failed." }
         }
     }
 

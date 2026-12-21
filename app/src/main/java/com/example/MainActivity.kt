@@ -8,21 +8,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Dashboard
-import androidx.compose.material.icons.outlined.Forum
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.PlayCircle
-import androidx.compose.material.icons.outlined.Quiz
-import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -49,9 +45,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
-import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -60,6 +56,7 @@ import com.example.auth.signOutUser
 import com.example.data.CoachingCurriculum
 import com.example.data.CoachingRepository
 import com.example.data.QuizSet
+import com.example.data.StudyMaterialItem
 import com.example.data.UiState
 import com.example.ui.MargdarshanViewModel
 import com.example.ui.screens.AuthScreen
@@ -71,90 +68,95 @@ import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LearnScreen
 import com.example.ui.screens.NotificationsScreen
 import com.example.ui.screens.OnlineAdmissionScreen
+import com.example.ui.screens.PdfViewerScreen
 import com.example.ui.screens.TestsScreen
 import com.example.ui.theme.MargdarshanTheme
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
+
+private enum class MainTab(val tag: String, val labelRes: Int, val icon: ImageVector) {
+    HOME("home", R.string.nav_home, Icons.Rounded.Home),
+    LEARN("learn", R.string.nav_learn, Icons.Rounded.MenuBook),
+    TESTS("tests", R.string.nav_tests, Icons.Rounded.Quiz),
+    DOUBTS("doubts", R.string.nav_doubts, Icons.Rounded.Forum),
+    ACCOUNT("dashboard", R.string.nav_dashboard, Icons.Rounded.AccountCircle)
+}
+
+private enum class OverlayScreen {
+    ADMISSION,
+    FEES,
+    NOTICES,
+    CLASSES_ROADMAP
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        val dbId = getString(R.string.firestore_database_id)
+        val firestore = FirebaseFirestore.getInstance(dbId)
+        val repository = CoachingRepository(firestore)
+
         setContent {
             MargdarshanTheme {
-                MargdarshanAppRoot()
+                MargdarshanRoot(repository = repository)
             }
         }
     }
 }
 
-private enum class MainTab(
-    val label: String,
-    val selectedIcon: ImageVector,
-    val unselectedIcon: ImageVector,
-    val tag: String
-) {
-    HOME("Home", Icons.Rounded.Home, Icons.Outlined.Home, "nav_home"),
-    LEARN("Learn", Icons.Rounded.PlayCircle, Icons.Outlined.PlayCircle, "nav_learn"),
-    TESTS("Tests", Icons.Rounded.Quiz, Icons.Outlined.Quiz, "nav_tests"),
-    DOUBTS("Doubts", Icons.Rounded.Forum, Icons.Outlined.Forum, "nav_doubts"),
-    ACCOUNT("Account", Icons.Rounded.Dashboard, Icons.Outlined.Dashboard, "nav_account")
-}
-
-private sealed interface OverlayDestination {
-    data object Admission : OverlayDestination
-    data object Fees : OverlayDestination
-    data object Notices : OverlayDestination
-    data object ClassesRoadmap : OverlayDestination
-}
-
 @Composable
-private fun MargdarshanAppRoot() {
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+private fun MargdarshanRoot(repository: CoachingRepository) {
+    val auth = remember { Firebase.auth }
+    var currentUser by remember { mutableStateOf<FirebaseUser?>(auth.currentUser) }
 
-    DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentUser = auth.currentUser
+    DisposableEffect(auth) {
+        val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+            currentUser = firebaseAuth.currentUser
         }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose { Firebase.auth.removeAuthStateListener(listener) }
+        auth.addAuthStateListener(listener)
+        onDispose {
+            auth.removeAuthStateListener(listener)
+        }
     }
 
     val user = currentUser
     if (user == null) {
-        AuthScreen(onAuthSuccess = { currentUser = Firebase.auth.currentUser })
+        AuthScreen(
+            onAuthSuccess = {
+                currentUser = auth.currentUser
+            }
+        )
     } else {
         key(user.uid) {
             val viewModel: MargdarshanViewModel = viewModel(
                 key = user.uid,
                 factory = viewModelFactory {
                     initializer {
-                        val app = checkNotNull(this[APPLICATION_KEY]) {
-                            "APPLICATION_KEY missing from CreationExtras"
-                        }
-                        val databaseId = app.getString(R.string.firestore_database_id)
-                        val db = FirebaseFirestore.getInstance(databaseId)
                         MargdarshanViewModel(
-                            repository = CoachingRepository(db),
+                            repository = repository,
                             currentUserId = user.uid,
-                            initialDisplayName = user.displayName.orEmpty().ifBlank { "Student" },
+                            initialDisplayName = user.displayName ?: "Margdarshan Student",
                             userEmail = user.email.orEmpty()
                         )
                     }
                 }
             )
-            MargdarshanShell(viewModel = viewModel)
+            MargdarshanAppShell(viewModel = viewModel)
         }
     }
 }
 
 @Composable
-private fun MargdarshanShell(viewModel: MargdarshanViewModel) {
+private fun MargdarshanAppShell(viewModel: MargdarshanViewModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
+    val snackbarHostState = remember { SnackbarHostState() }
 
     val profileState by viewModel.profileState.collectAsStateWithLifecycle()
     val admissionsState by viewModel.admissionsState.collectAsStateWithLifecycle()
@@ -166,70 +168,63 @@ private fun MargdarshanShell(viewModel: MargdarshanViewModel) {
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
     val isSubmitting by viewModel.isSubmitting.collectAsStateWithLifecycle()
 
-    val profile = (profileState as? UiState.Success)?.data
-    val admissions = (admissionsState as? UiState.Success)?.data ?: emptyList()
-    val results = (testResultsState as? UiState.Success)?.data ?: emptyList()
-    val payments = (feePaymentsState as? UiState.Success)?.data ?: emptyList()
-    val doubts = (doubtsState as? UiState.Success)?.data ?: emptyList()
-    val progress = (progressState as? UiState.Success)?.data ?: emptyList()
-
-    val readNoticeIds = profile?.readNotificationIds ?: emptyList()
-    val unreadNoticesCount = CoachingCurriculum.notices.count { !readNoticeIds.contains(it.id) }
-
-    var activeTab by remember { mutableStateOf(MainTab.HOME) }
-    var learnSubTab by remember { mutableIntStateOf(0) }
-    var testsSubTab by remember { mutableIntStateOf(0) }
-    var activeQuiz by remember { mutableStateOf<QuizSet?>(null) }
-    var preselectedDoubtTeacher by remember { mutableStateOf<String?>(null) }
-    var overlay by remember { mutableStateOf<OverlayDestination?>(null) }
-
-    val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(snackbarMessage) {
         val msg = snackbarMessage
-        if (msg != null) {
+        if (!msg.isNullOrBlank()) {
             snackbarHostState.showSnackbar(msg)
             viewModel.clearSnackbar()
         }
     }
 
-    val openDoubtsForTeacher: (String?) -> Unit = { teacher ->
-        overlay = null
-        activeQuiz = null
-        preselectedDoubtTeacher = teacher
-        activeTab = MainTab.DOUBTS
-    }
+    val profile = (profileState as? UiState.Success)?.data
+    val admissions = (admissionsState as? UiState.Success)?.data.orEmpty()
+    val testResults = (testResultsState as? UiState.Success)?.data.orEmpty()
+    val feePayments = (feePaymentsState as? UiState.Success)?.data.orEmpty()
+    val doubts = (doubtsState as? UiState.Success)?.data.orEmpty()
+    val progressRecords = (progressState as? UiState.Success)?.data.orEmpty()
+
+    val studentName = profile?.studentName?.ifBlank { viewModel.initialDisplayName } ?: viewModel.initialDisplayName
+    val studentClass = profile?.className?.ifBlank { "Class 10" } ?: "Class 10"
+    val studentMedium = profile?.medium?.ifBlank { "Hindi" } ?: "Hindi"
+    val readIds = profile?.readNotificationIds.orEmpty()
+    val unreadNoticesCount = CoachingCurriculum.notices.count { it.id !in readIds }
+
+    var activeTab by remember { mutableStateOf(MainTab.HOME) }
+    var learnTabIndex by remember { mutableIntStateOf(0) }
+    var testsTabIndex by remember { mutableIntStateOf(0) }
+    var activeQuiz by remember { mutableStateOf<QuizSet?>(null) }
+    var preselectedDoubtTeacher by remember { mutableStateOf<String?>(null) }
+    var overlayScreen by remember { mutableStateOf<OverlayScreen?>(null) }
+    var activePdfMaterial by remember { mutableStateOf<StudyMaterialItem?>(null) }
+
+    val progressById = remember(progressRecords) { progressRecords.associateBy { it.resourceId } }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val isExpandedWidth = maxWidth >= 840.dp
-        val showChrome = overlay == null && activeQuiz == null
+        val useRail = maxWidth >= 840.dp
+        val showChrome = activePdfMaterial == null && overlayScreen == null && activeQuiz == null
 
         Scaffold(
             contentWindowInsets = WindowInsets.safeDrawing,
-            snackbarHost = { SnackbarHost(snackbarHostState) },
-            containerColor = MaterialTheme.colorScheme.background,
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             bottomBar = {
-                if (showChrome && !isExpandedWidth) {
-                    NavigationBar(
-                        windowInsets = WindowInsets.navigationBars,
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-                    ) {
+                if (!useRail && showChrome) {
+                    NavigationBar(windowInsets = WindowInsets.navigationBars) {
                         MainTab.entries.forEach { tab ->
-                            val selected = activeTab == tab
                             NavigationBarItem(
-                                selected = selected,
+                                selected = activeTab == tab,
                                 onClick = {
-                                    activeQuiz = null
-                                    overlay = null
                                     activeTab = tab
+                                    overlayScreen = null
+                                    activeQuiz = null
                                 },
                                 icon = {
                                     Icon(
-                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = tab.label
+                                        imageVector = tab.icon,
+                                        contentDescription = stringResource(tab.labelRes)
                                     )
                                 },
-                                label = { Text(tab.label, maxLines = 1) },
-                                modifier = Modifier.testTag(tab.tag)
+                                label = { Text(stringResource(tab.labelRes)) },
+                                modifier = Modifier.testTag("nav_item_${tab.tag}")
                             )
                         }
                     }
@@ -241,154 +236,230 @@ private fun MargdarshanShell(viewModel: MargdarshanViewModel) {
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                if (showChrome && isExpandedWidth) {
-                    NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-                    ) {
+                if (useRail && showChrome) {
+                    NavigationRail(modifier = Modifier.fillMaxHeight()) {
                         MainTab.entries.forEach { tab ->
-                            val selected = activeTab == tab
                             NavigationRailItem(
-                                selected = selected,
+                                selected = activeTab == tab,
                                 onClick = {
-                                    activeQuiz = null
-                                    overlay = null
                                     activeTab = tab
+                                    overlayScreen = null
+                                    activeQuiz = null
                                 },
                                 icon = {
                                     Icon(
-                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = tab.label
+                                        imageVector = tab.icon,
+                                        contentDescription = stringResource(tab.labelRes)
                                     )
                                 },
-                                label = { Text(tab.label) },
-                                modifier = Modifier.testTag(tab.tag)
+                                label = { Text(stringResource(tab.labelRes)) },
+                                modifier = Modifier.testTag("rail_item_${tab.tag}")
                             )
                         }
                     }
                 }
 
                 Box(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
                     contentAlignment = Alignment.TopCenter
                 ) {
-                    val contentModifier = Modifier.widthIn(max = 820.dp)
-                    val currentOverlay = overlay
-                    if (currentOverlay != null) {
-                        when (currentOverlay) {
-                            OverlayDestination.Admission -> OnlineAdmissionScreen(
-                                defaultStudentName = profile?.studentName ?: viewModel.initialDisplayName,
-                                defaultClassName = profile?.className ?: "Class 10",
-                                admissions = admissions,
-                                isSubmitting = isSubmitting,
-                                onSubmitAdmission = viewModel::submitAdmission,
-                                onBack = { overlay = null },
-                                modifier = contentModifier
-                            )
-                            OverlayDestination.Fees -> FeePaymentScreen(
-                                defaultStudentName = profile?.studentName ?: viewModel.initialDisplayName,
-                                defaultClassName = profile?.className ?: "Class 10",
-                                payments = payments,
-                                isSubmitting = isSubmitting,
-                                onRecordPayment = viewModel::recordFeePayment,
-                                onBack = { overlay = null },
-                                modifier = contentModifier
-                            )
-                            OverlayDestination.Notices -> NotificationsScreen(
-                                readIds = readNoticeIds,
-                                onMarkRead = viewModel::markNotificationRead,
-                                onMarkAllRead = viewModel::markAllNotificationsRead,
-                                onBack = { overlay = null },
-                                modifier = contentModifier
-                            )
-                            OverlayDestination.ClassesRoadmap -> ClassesRoadmapScreen(
-                                onOpenAdmission = { overlay = OverlayDestination.Admission },
-                                onBack = { overlay = null },
+                    val contentModifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = if (useRail) 920.dp else 640.dp)
+
+                    val pdfToShow = activePdfMaterial
+                    when {
+                        pdfToShow != null -> {
+                            val record = progressById[pdfToShow.id]
+                            PdfViewerScreen(
+                                material = pdfToShow,
+                                isCompleted = record?.completed == true,
+                                isBookmarked = record?.bookmarked == true,
+                                onToggleCompleted = {
+                                    viewModel.toggleProgressCompleted(
+                                        resourceId = pdfToShow.id,
+                                        resourceTitle = pdfToShow.title,
+                                        resourceType = "NOTE",
+                                        subject = pdfToShow.subject,
+                                        existing = record
+                                    )
+                                },
+                                onToggleBookmark = {
+                                    viewModel.toggleProgressBookmark(
+                                        resourceId = pdfToShow.id,
+                                        resourceTitle = pdfToShow.title,
+                                        resourceType = "NOTE",
+                                        subject = pdfToShow.subject,
+                                        existing = record
+                                    )
+                                },
+                                onBack = { activePdfMaterial = null },
                                 modifier = contentModifier
                             )
                         }
-                    } else {
-                        when (activeTab) {
-                            MainTab.HOME -> HomeScreen(
-                                profile = profile,
-                                fallbackName = viewModel.initialDisplayName,
-                                selectedClassBand = selectedClassBand,
-                                unreadNoticesCount = unreadNoticesCount,
-                                onSelectClassBand = viewModel::selectClassBand,
-                                onOpenAdmission = { overlay = OverlayDestination.Admission },
-                                onOpenLearnTab = { tabIdx ->
-                                    learnSubTab = tabIdx
+
+                        overlayScreen == OverlayScreen.ADMISSION -> {
+                            OnlineAdmissionScreen(
+                                admissions = admissions,
+                                defaultStudentName = studentName,
+                                defaultClassName = studentClass,
+                                defaultMedium = studentMedium,
+                                isSubmitting = isSubmitting,
+                                onSubmitAdmission = viewModel::submitAdmission,
+                                onShowMessage = viewModel::showMessage,
+                                onBack = { overlayScreen = null },
+                                modifier = contentModifier
+                            )
+                        }
+
+                        overlayScreen == OverlayScreen.FEES -> {
+                            FeePaymentScreen(
+                                feePayments = feePayments,
+                                defaultStudentName = studentName,
+                                defaultClassName = studentClass,
+                                isSubmitting = isSubmitting,
+                                onRecordFee = viewModel::recordFeePayment,
+                                onShowMessage = viewModel::showMessage,
+                                onBack = { overlayScreen = null },
+                                modifier = contentModifier
+                            )
+                        }
+
+                        overlayScreen == OverlayScreen.NOTICES -> {
+                            NotificationsScreen(
+                                readIds = readIds,
+                                onMarkRead = viewModel::markNotificationRead,
+                                onMarkAllRead = viewModel::markAllNotificationsRead,
+                                onOpenAdmission = { overlayScreen = OverlayScreen.ADMISSION },
+                                onBack = { overlayScreen = null },
+                                modifier = contentModifier
+                            )
+                        }
+
+                        overlayScreen == OverlayScreen.CLASSES_ROADMAP -> {
+                            ClassesRoadmapScreen(
+                                onSelectClassBandAndLearn = { bandId ->
+                                    viewModel.selectClassBand(bandId)
+                                    learnTabIndex = 2
+                                    overlayScreen = null
                                     activeTab = MainTab.LEARN
                                 },
-                                onOpenTestsTab = { tabIdx ->
-                                    testsSubTab = tabIdx
-                                    activeTab = MainTab.TESTS
-                                },
-                                onStartQuiz = { quiz ->
-                                    activeQuiz = quiz
-                                    activeTab = MainTab.TESTS
-                                },
-                                onOpenDoubts = openDoubtsForTeacher,
-                                onOpenFees = { overlay = OverlayDestination.Fees },
-                                onOpenNotices = { overlay = OverlayDestination.Notices },
-                                onOpenClassesRoadmap = { overlay = OverlayDestination.ClassesRoadmap },
-                                onOpenDashboard = { activeTab = MainTab.ACCOUNT },
+                                onOpenAdmission = { overlayScreen = OverlayScreen.ADMISSION },
+                                onBack = { overlayScreen = null },
                                 modifier = contentModifier
                             )
-                            MainTab.LEARN -> LearnScreen(
-                                selectedTab = learnSubTab,
-                                onSelectTab = { learnSubTab = it },
-                                selectedClassBand = selectedClassBand,
-                                onSelectClassBand = viewModel::selectClassBand,
-                                progressRecords = progress,
-                                onToggleBookmark = viewModel::toggleProgressBookmark,
-                                onToggleCompleted = viewModel::toggleProgressCompleted,
-                                onAskTeacherDoubt = openDoubtsForTeacher,
-                                modifier = contentModifier
-                            )
-                            MainTab.TESTS -> TestsScreen(
-                                selectedTab = testsSubTab,
-                                onSelectTab = { testsSubTab = it },
-                                results = results,
-                                activeQuiz = activeQuiz,
-                                onStartQuiz = { activeQuiz = it },
-                                onCloseQuiz = { activeQuiz = null },
-                                onSaveResult = viewModel::saveTestResult,
-                                modifier = contentModifier
-                            )
-                            MainTab.DOUBTS -> DoubtsScreen(
-                                doubts = doubts,
-                                defaultClassName = profile?.className ?: "Class 10",
-                                preselectedTeacher = preselectedDoubtTeacher,
-                                onClearPreselectedTeacher = { preselectedDoubtTeacher = null },
-                                isSubmitting = isSubmitting,
-                                onSubmitDoubt = viewModel::submitDoubt,
-                                onToggleResolved = viewModel::toggleDoubtResolved,
-                                onSaveNote = viewModel::addDoubtFollowUpNote,
-                                onDeleteDoubt = viewModel::deleteDoubt,
-                                modifier = contentModifier
-                            )
-                            MainTab.ACCOUNT -> DashboardScreen(
-                                profile = profile,
-                                fallbackName = viewModel.initialDisplayName,
-                                userEmail = viewModel.userEmail,
-                                admissions = admissions,
-                                results = results,
-                                doubts = doubts,
-                                progress = progress,
-                                unreadNoticesCount = unreadNoticesCount,
-                                onOpenAdmission = { overlay = OverlayDestination.Admission },
-                                onOpenFees = { overlay = OverlayDestination.Fees },
-                                onOpenNotices = { overlay = OverlayDestination.Notices },
-                                onOpenClassesRoadmap = { overlay = OverlayDestination.ClassesRoadmap },
-                                onUpdateClassPreference = viewModel::updateStudentProfile,
-                                onSignOut = {
-                                    signOutUser(
-                                        credentialManager = credentialManager,
-                                        scope = scope
+                        }
+
+                        else -> {
+                            when (activeTab) {
+                                MainTab.HOME -> {
+                                    HomeScreen(
+                                        profile = profile,
+                                        fallbackName = viewModel.initialDisplayName,
+                                        selectedClassBand = selectedClassBand,
+                                        unreadNoticesCount = unreadNoticesCount,
+                                        onSelectClassBand = viewModel::selectClassBand,
+                                        onOpenAdmission = { overlayScreen = OverlayScreen.ADMISSION },
+                                        onOpenLearnTab = { idx ->
+                                            learnTabIndex = idx
+                                            activeTab = MainTab.LEARN
+                                        },
+                                        onOpenTestsTab = { idx ->
+                                            testsTabIndex = idx
+                                            activeQuiz = null
+                                            activeTab = MainTab.TESTS
+                                        },
+                                        onStartQuiz = { quiz ->
+                                            activeQuiz = quiz
+                                            activeTab = MainTab.TESTS
+                                        },
+                                        onOpenDoubts = { teacher ->
+                                            preselectedDoubtTeacher = teacher
+                                            activeTab = MainTab.DOUBTS
+                                        },
+                                        onOpenFees = { overlayScreen = OverlayScreen.FEES },
+                                        onOpenNotices = { overlayScreen = OverlayScreen.NOTICES },
+                                        onOpenClassesRoadmap = { overlayScreen = OverlayScreen.CLASSES_ROADMAP },
+                                        onOpenDashboard = { activeTab = MainTab.ACCOUNT },
+                                        onOpenPdf = { item -> activePdfMaterial = item },
+                                        modifier = contentModifier
                                     )
-                                },
-                                modifier = contentModifier
-                            )
+                                }
+
+                                MainTab.LEARN -> {
+                                    LearnScreen(
+                                        selectedTab = learnTabIndex,
+                                        onSelectTab = { learnTabIndex = it },
+                                        selectedClassBand = selectedClassBand,
+                                        onSelectClassBand = viewModel::selectClassBand,
+                                        progressRecords = progressRecords,
+                                        onToggleBookmark = viewModel::toggleProgressBookmark,
+                                        onToggleCompleted = viewModel::toggleProgressCompleted,
+                                        onAskTeacherDoubt = { teacher ->
+                                            preselectedDoubtTeacher = teacher
+                                            activeTab = MainTab.DOUBTS
+                                        },
+                                        onOpenPdf = { item -> activePdfMaterial = item },
+                                        modifier = contentModifier
+                                    )
+                                }
+
+                                MainTab.TESTS -> {
+                                    TestsScreen(
+                                        selectedTab = testsTabIndex,
+                                        onSelectTab = { testsTabIndex = it },
+                                        results = testResults,
+                                        activeQuiz = activeQuiz,
+                                        onStartQuiz = { activeQuiz = it },
+                                        onCloseQuiz = { activeQuiz = null },
+                                        onSaveResult = viewModel::saveTestResult,
+                                        modifier = contentModifier
+                                    )
+                                }
+
+                                MainTab.DOUBTS -> {
+                                    DoubtsScreen(
+                                        doubts = doubts,
+                                        defaultClassName = studentClass,
+                                        preselectedTeacher = preselectedDoubtTeacher,
+                                        onClearPreselectedTeacher = { preselectedDoubtTeacher = null },
+                                        isSubmitting = isSubmitting,
+                                        onSubmitDoubt = viewModel::submitDoubt,
+                                        onToggleResolved = viewModel::toggleDoubtResolved,
+                                        onSaveNote = viewModel::addDoubtFollowUpNote,
+                                        onDeleteDoubt = viewModel::deleteDoubt,
+                                        modifier = contentModifier
+                                    )
+                                }
+
+                                MainTab.ACCOUNT -> {
+                                    DashboardScreen(
+                                        profile = profile,
+                                        fallbackName = viewModel.initialDisplayName,
+                                        userEmail = viewModel.userEmail,
+                                        admissions = admissions,
+                                        testResults = testResults,
+                                        feePayments = feePayments,
+                                        doubts = doubts,
+                                        progressRecords = progressRecords,
+                                        unreadNoticesCount = unreadNoticesCount,
+                                        onUpdateProfile = viewModel::updateStudentProfile,
+                                        onOpenAdmission = { overlayScreen = OverlayScreen.ADMISSION },
+                                        onOpenFees = { overlayScreen = OverlayScreen.FEES },
+                                        onOpenNotices = { overlayScreen = OverlayScreen.NOTICES },
+                                        onOpenClassesRoadmap = { overlayScreen = OverlayScreen.CLASSES_ROADMAP },
+                                        onSignOut = {
+                                            signOutUser(
+                                                credentialManager = credentialManager,
+                                                scope = scope
+                                            )
+                                        },
+                                        modifier = contentModifier
+                                    )
+                                }
+                            }
                         }
                     }
                 }
