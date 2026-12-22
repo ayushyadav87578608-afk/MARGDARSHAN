@@ -99,14 +99,30 @@ fun TestsScreen(
             .fillMaxSize()
             .padding(horizontal = 16.dp)
     ) {
+        val class10Total = remember {
+            CoachingCurriculum.quizSets
+                .filter { it.classBand == "Class 10" }
+                .sumOf { it.questions.size }
+        }
         Spacer(Modifier.height(12.dp))
-        Text(
-            text = "Tests & Results",
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Tests & Results",
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            StatusPill(
+                label = "Class 10th: $class10Total Qs",
+                containerColor = SaffronContainer,
+                contentColor = OnSaffronContainer
+            )
+        }
         HindiText(
-            text = "ऑनलाइन टेस्ट सीरीज, मॉक टेस्ट, दैनिक अभ्यास एवं रिजल्ट",
+            text = "कक्षा 10 के $class10Total+ वस्तुनिष्ठ प्रश्न • टेस्ट सीरीज, मॉक टेस्ट एवं रिजल्ट",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 13f
         )

@@ -1,12 +1,9 @@
 package com.example.ui.screens
 
-import android.content.Intent
-import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -32,11 +29,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Payments
-import androidx.compose.material.icons.rounded.QrCode2
-import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Button
@@ -46,7 +39,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -62,13 +54,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -77,7 +65,6 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.AdmissionRecord
 import com.example.data.CoachingCurriculum
-import com.example.data.FeePaymentRecord
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.HindiText
 import com.example.ui.components.SectionHeader
@@ -85,7 +72,6 @@ import com.example.ui.components.StatusPill
 import com.example.ui.components.SubScreenTopBar
 import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldPrimary
-import com.example.ui.theme.LiveCrimson
 import com.example.ui.theme.LiveCrimsonContainer
 import com.example.ui.theme.NavyDark
 import com.example.ui.theme.NavyPrimary
@@ -96,46 +82,6 @@ import com.example.ui.theme.SaffronBright
 import com.example.ui.theme.SaffronContainer
 import java.text.SimpleDateFormat
 import java.util.Locale
-
-private data class UpiAppOption(
-    val label: String,
-    val packageName: String?,
-    val containerColor: Color,
-    val contentColor: Color
-)
-
-private val upiAppOptions = listOf(
-    UpiAppOption("PhonePe", "com.phonepe.app", Color(0xFF5F259F), Color.White),
-    UpiAppOption("Google Pay", "com.google.android.apps.nbu.paisa.user", Color(0xFF1A73E8), Color.White),
-    UpiAppOption("Paytm", "net.one97.paytm", Color(0xFF00BAF2), Color(0xFF04223B)),
-    UpiAppOption("All UPI", null, NavyPrimary, Color.White)
-)
-
-private fun buildUpiPayUri(amountInr: Int, note: String): Uri {
-    return Uri.Builder()
-        .scheme("upi")
-        .authority("pay")
-        .appendQueryParameter("pa", CoachingCurriculum.COACHING_UPI_ID)
-        .appendQueryParameter("pn", CoachingCurriculum.COACHING_UPI_PAYEE)
-        .appendQueryParameter("am", "$amountInr.00")
-        .appendQueryParameter("cu", "INR")
-        .appendQueryParameter("tn", note)
-        .build()
-}
-
-private fun parseUpiResponse(response: String?): Map<String, String> {
-    if (response.isNullOrBlank()) return emptyMap()
-    return response.split("&")
-        .mapNotNull { part ->
-            val idx = part.indexOf('=')
-            if (idx > 0) {
-                part.substring(0, idx).lowercase(Locale.ROOT) to Uri.decode(part.substring(idx + 1))
-            } else {
-                null
-            }
-        }
-        .toMap()
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -158,13 +104,12 @@ fun OnlineAdmissionScreen(
     ) -> Unit,
     onShowMessage: (String) -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenMonthlyFees: (() -> Unit)? = null
 ) {
     BackHandler(onBack = onBack)
 
     val context = LocalContext.current
-    @Suppress("DEPRECATION")
-    val clipboard = LocalClipboardManager.current
 
     var studentName by remember(defaultStudentName) { mutableStateOf(defaultStudentName) }
     var guardianName by remember { mutableStateOf("") }
@@ -212,40 +157,6 @@ fun OnlineAdmissionScreen(
         }
     }
 
-    fun launchUpiApp(option: UpiAppOption) {
-        selectedPaymentMode = if (option.label == "All UPI") "UPI / QR" else option.label
-        val upiUri = buildUpiPayUri(
-            amountInr = CoachingCurriculum.ADMISSION_FEE_INR,
-            note = "Margdarshan Coaching Admission Rs 99"
-        )
-        val targetedIntent = Intent(Intent.ACTION_VIEW, upiUri).apply {
-            if (option.packageName != null) {
-                setPackage(option.packageName)
-            }
-        }
-        val canLaunchTargeted = targetedIntent.resolveActivity(context.packageManager) != null
-        if (canLaunchTargeted) {
-            runCatching {
-                val toLaunch = if (option.packageName == null) {
-                    Intent.createChooser(targetedIntent, "Pay ₹99 via UPI")
-                } else {
-                    targetedIntent
-                }
-                upiLauncher.launch(toLaunch)
-            }.onFailure {
-                onShowMessage("Unable to open ${option.label}. Please scan the BharatPe QR below.")
-            }
-        } else {
-            val genericIntent = Intent(Intent.ACTION_VIEW, upiUri)
-            if (genericIntent.resolveActivity(context.packageManager) != null) {
-                onShowMessage("${option.label} not found — opening installed UPI apps.")
-                upiLauncher.launch(Intent.createChooser(genericIntent, "Pay ₹99 via UPI"))
-            } else {
-                onShowMessage("No UPI app detected on this device. Scan the BharatPe QR or copy UPI ID.")
-            }
-        }
-    }
-
     val cleanStudent = studentName.trim()
     val cleanGuardian = guardianName.trim()
     val cleanPhone = phone.filter { it.isDigit() }
@@ -272,7 +183,6 @@ fun OnlineAdmissionScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Strict ₹99 Payment Lock Banner
             item {
                 Surface(
                     shape = MaterialTheme.shapes.extraLarge,
@@ -318,6 +228,49 @@ fun OnlineAdmissionScreen(
                                 color = if (isPaymentUnlocked) OnEmeraldContainer.copy(alpha = 0.9f) else Color.White.copy(alpha = 0.9f),
                                 fontSize = 12.5f
                             )
+                        }
+                    }
+                }
+            }
+
+            if (onOpenMonthlyFees != null) {
+                item {
+                    Surface(
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AccountBalanceWallet,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Already Admitted? Pay Monthly Fee",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                                HindiText(
+                                    text = "मासिक ट्यूशन फीस (₹300–₹850) जमा करने के लिए यहाँ जाएँ",
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f),
+                                    fontSize = 12f
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = onOpenMonthlyFees,
+                                modifier = Modifier.height(48.dp)
+                            ) {
+                                Text("Monthly Fee")
+                            }
                         }
                     }
                 }
@@ -369,10 +322,7 @@ fun OnlineAdmissionScreen(
                                 .testTag("admission_phone")
                         )
 
-                        Text(
-                            text = "Select Class (1–12)",
-                            style = MaterialTheme.typography.labelLarge
-                        )
+                        Text("Select Class (1–12)", style = MaterialTheme.typography.labelLarge)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -389,10 +339,7 @@ fun OnlineAdmissionScreen(
                             }
                         }
 
-                        Text(
-                            text = "Medium / माध्यम",
-                            style = MaterialTheme.typography.labelLarge
-                        )
+                        Text("Medium / माध्यम", style = MaterialTheme.typography.labelLarge)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf("Hindi", "English", "Bilingual").forEach { med ->
                                 FilterChip(
@@ -403,10 +350,7 @@ fun OnlineAdmissionScreen(
                             }
                         }
 
-                        Text(
-                            text = "Subjects / विषय चुनें",
-                            style = MaterialTheme.typography.labelLarge
-                        )
+                        Text("Subjects / विषय चुनें", style = MaterialTheme.typography.labelLarge)
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -471,131 +415,34 @@ fun OnlineAdmissionScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
 
-                        // Cropped BharatPe QR Code inside clean white scan card
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = Color.White,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            shadowElevation = 2.dp
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Image(
-                                    painter = painterResource(id = R.drawable.img_upi_qr_scanner),
-                                    contentDescription = stringResource(R.string.cd_upi_qr),
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier
-                                        .size(220.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .testTag("admission_bharatpe_qr_image")
-                                )
-                                Text(
-                                    text = CoachingCurriculum.COACHING_UPI_PAYEE,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = NavyDark
-                                )
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = Color(0xFFF3F6FC),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = "Merchant UPI ID",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = Color(0xFF566070)
-                                            )
-                                            Text(
-                                                text = CoachingCurriculum.COACHING_UPI_ID,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = NavyDark
-                                            )
-                                        }
-                                        IconButton(
-                                            onClick = {
-                                                clipboard.setText(AnnotatedString(CoachingCurriculum.COACHING_UPI_ID))
-                                                onShowMessage("UPI ID copied: ${CoachingCurriculum.COACHING_UPI_ID}")
-                                            },
-                                            modifier = Modifier.testTag("copy_upi_id_button")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.ContentCopy,
-                                                contentDescription = "Copy UPI ID",
-                                                tint = NavyPrimary
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        BharatPeQrPaymentCard(
+                            onShowMessage = onShowMessage,
+                            qrTestTag = "admission_bharatpe_qr_image",
+                            copyTestTag = "copy_upi_id_button"
+                        )
 
-                        // PhonePe, Google Pay, Paytm & All UPI direct buttons
                         Text(
                             text = "Pay ₹99 Directly via UPI App",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            upiAppOptions.take(2).forEach { option ->
-                                Button(
-                                    onClick = { launchUpiApp(option) },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = option.containerColor,
-                                        contentColor = option.contentColor
-                                    ),
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                        .testTag("upi_pay_${option.label.lowercase(Locale.ROOT).replace(" ", "_")}")
-                                ) {
-                                    Text(
-                                        text = "${option.label} ₹99",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
+
+                        UpiAppButtonsGrid(
+                            amountInr = CoachingCurriculum.ADMISSION_FEE_INR,
+                            tagPrefix = "upi_pay",
+                            onSelectApp = { option ->
+                                launchCoachingUpiApp(
+                                    context = context,
+                                    option = option,
+                                    amountInr = CoachingCurriculum.ADMISSION_FEE_INR,
+                                    note = "Margdarshan Coaching Admission Rs 99",
+                                    onSelectMode = { selectedPaymentMode = it },
+                                    onLaunchIntent = { upiLauncher.launch(it) },
+                                    onShowMessage = onShowMessage
+                                )
                             }
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            upiAppOptions.drop(2).forEach { option ->
-                                Button(
-                                    onClick = { launchUpiApp(option) },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = option.containerColor,
-                                        contentColor = option.contentColor
-                                    ),
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                        .testTag("upi_pay_${option.label.lowercase(Locale.ROOT).replace(" ", "_")}")
-                                ) {
-                                    Text(
-                                        text = "${option.label} ₹99",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
-                        }
+                        )
 
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
@@ -829,364 +676,6 @@ fun OnlineAdmissionScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun FeePaymentScreen(
-    feePayments: List<FeePaymentRecord>,
-    defaultStudentName: String,
-    defaultClassName: String,
-    isSubmitting: Boolean,
-    onRecordFee: (
-        studentName: String,
-        className: String,
-        monthLabel: String,
-        amountInr: Int,
-        paymentMode: String,
-        referenceNote: String,
-        onSuccess: () -> Unit
-    ) -> Unit,
-    onShowMessage: (String) -> Unit,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    BackHandler(onBack = onBack)
-
-    val context = LocalContext.current
-    @Suppress("DEPRECATION")
-    val clipboard = LocalClipboardManager.current
-
-    var studentName by remember(defaultStudentName) { mutableStateOf(defaultStudentName) }
-    var selectedClass by remember(defaultClassName) { mutableStateOf(defaultClassName) }
-    var selectedMonth by remember { mutableStateOf("December 2026") }
-    var amountText by remember { mutableStateOf("600") }
-    var selectedMode by remember { mutableStateOf("PhonePe") }
-    var referenceNote by remember { mutableStateOf("") }
-    var formError by remember { mutableStateOf<String?>(null) }
-
-    val months = listOf("November 2026", "December 2026", "January 2027", "February 2027")
-    val modes = listOf("PhonePe", "Google Pay", "Paytm", "BharatPe QR", "Coaching Cash")
-    val formatter = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
-
-    val feeLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) { res ->
-        val raw = res.data?.getStringExtra("response")
-        val parsed = parseUpiResponse(raw)
-        val status = (parsed["status"] ?: res.data?.getStringExtra("Status").orEmpty()).trim().uppercase(Locale.ROOT)
-        val txnRef = (parsed["txnref"] ?: parsed["approvalrefno"] ?: parsed["txnid"]).orEmpty().trim()
-        if (status == "SUCCESS") {
-            referenceNote = if (txnRef.length >= 4) txnRef.uppercase(Locale.ROOT) else "UPIFEE${System.currentTimeMillis().toString().takeLast(6)}"
-            onShowMessage("UPI fee payment completed! Tap Save Fee Receipt.")
-        }
-    }
-
-    Column(modifier = modifier.fillMaxSize()) {
-        SubScreenTopBar(
-            title = "Fee Payment & Receipts",
-            subtitleHindi = "मासिक शुल्क भुगतान एवं रसीद रिकॉर्ड",
-            onBack = onBack
-        )
-
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            // Quick UPI Details Card
-            item {
-                Surface(
-                    shape = MaterialTheme.shapes.large,
-                    color = NavyPrimary,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.QrCode2,
-                                contentDescription = null,
-                                tint = SaffronBright,
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Pay Tuition Fee via UPI",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "${CoachingCurriculum.COACHING_UPI_PAYEE} • ${CoachingCurriculum.COACHING_UPI_ID}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = SaffronBright
-                                )
-                            }
-                            IconButton(
-                                onClick = {
-                                    clipboard.setText(AnnotatedString(CoachingCurriculum.COACHING_UPI_ID))
-                                    onShowMessage("UPI ID copied.")
-                                }
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.ContentCopy,
-                                    contentDescription = "Copy UPI ID",
-                                    tint = Color.White
-                                )
-                            }
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                val amt = amountText.toIntOrNull()?.coerceIn(1, 50000) ?: 600
-                                val uri = buildUpiPayUri(amt, "Margdarshan Fee $selectedMonth")
-                                val intent = Intent(Intent.ACTION_VIEW, uri)
-                                if (intent.resolveActivity(context.packageManager) != null) {
-                                    feeLauncher.launch(Intent.createChooser(intent, "Pay ₹$amt via UPI"))
-                                } else {
-                                    onShowMessage("No UPI app detected. Copy UPI ID above or record cash receipt.")
-                                }
-                            },
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = SaffronBright),
-                            border = BorderStroke(1.dp, SaffronBright),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Payments,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text("Open UPI App to Pay Fee")
-                        }
-                    }
-                }
-            }
-
-            // Record Fee Payment Form
-            item {
-                Surface(
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        StatusPill(
-                            label = "Save Monthly Fee Receipt",
-                            containerColor = SaffronContainer,
-                            contentColor = OnSaffronContainer
-                        )
-                        OutlinedTextField(
-                            value = studentName,
-                            onValueChange = { studentName = it; formError = null },
-                            label = { Text("Student Name / छात्र का नाम") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            CoachingCurriculum.allClasses.forEach { cls ->
-                                FilterChip(
-                                    selected = selectedClass == cls,
-                                    onClick = { selectedClass = cls },
-                                    label = { Text(cls) }
-                                )
-                            }
-                        }
-                        Text("Month / महीना", style = MaterialTheme.typography.labelLarge)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            months.forEach { m ->
-                                FilterChip(
-                                    selected = selectedMonth == m,
-                                    onClick = { selectedMonth = m },
-                                    label = { Text(m) }
-                                )
-                            }
-                        }
-                        OutlinedTextField(
-                            value = amountText,
-                            onValueChange = { amountText = it.filter { ch -> ch.isDigit() }.take(5); formError = null },
-                            label = { Text("Amount (₹) / शुल्क राशि") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Text("Payment Mode", style = MaterialTheme.typography.labelLarge)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            modes.forEach { mode ->
-                                FilterChip(
-                                    selected = selectedMode == mode,
-                                    onClick = { selectedMode = mode },
-                                    label = { Text(mode) }
-                                )
-                            }
-                        }
-                        OutlinedTextField(
-                            value = referenceNote,
-                            onValueChange = { referenceNote = it.take(60); formError = null },
-                            label = { Text("UTR / Receipt Number") },
-                            placeholder = { Text("e.g. 429912345678 or CASH-102") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        if (!formError.isNullOrBlank()) {
-                            Surface(
-                                shape = MaterialTheme.shapes.small,
-                                color = LiveCrimsonContainer,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    text = formError.orEmpty(),
-                                    color = OnLiveCrimsonContainer,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.padding(12.dp)
-                                )
-                            }
-                        }
-
-                        Button(
-                            onClick = {
-                                val amt = amountText.toIntOrNull() ?: 0
-                                when {
-                                    studentName.trim().length !in 2..60 -> formError = "Enter a valid student name."
-                                    amt !in 1..50000 -> formError = "Enter an amount between ₹1 and ₹50,000."
-                                    referenceNote.trim().length !in 4..60 -> formError = "Enter a valid 4–60 character UTR or receipt reference."
-                                    else -> {
-                                        formError = null
-                                        onRecordFee(
-                                            studentName.trim(),
-                                            selectedClass,
-                                            selectedMonth,
-                                            amt,
-                                            selectedMode,
-                                            referenceNote.trim()
-                                        ) {
-                                            referenceNote = ""
-                                        }
-                                    }
-                                }
-                            },
-                            enabled = !isSubmitting,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .testTag("save_fee_receipt_button")
-                        ) {
-                            if (isSubmitting) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(20.dp),
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    strokeWidth = 2.dp
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Rounded.AccountBalanceWallet,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text("Save Fee Receipt")
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Saved Fee History
-            item {
-                SectionHeader(
-                    title = "Fee Receipts (${feePayments.size})",
-                    subtitleHindi = "सहेजे गए शुल्क रिकॉर्ड"
-                )
-            }
-
-            if (feePayments.isEmpty()) {
-                item {
-                    EmptyStateCard(
-                        icon = Icons.Rounded.ReceiptLong,
-                        title = "No fee receipts recorded yet",
-                        description = "Save your monthly tuition fee UTR or coaching receipt above."
-                    )
-                }
-            } else {
-                items(feePayments, key = { it.id }) { fee ->
-                    Surface(
-                        shape = MaterialTheme.shapes.large,
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(EmeraldContainer),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.ReceiptLong,
-                                    contentDescription = null,
-                                    tint = OnEmeraldContainer
-                                )
-                            }
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = "${fee.monthLabel} • ₹${fee.amountInr}",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "${fee.studentName} (${fee.className})",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = "${fee.paymentMode} • Ref: ${fee.referenceNote}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            Text(
-                                text = fee.createdAt?.toDate()?.let { formatter.format(it) } ?: "Saved",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                         }
                     }
                 }

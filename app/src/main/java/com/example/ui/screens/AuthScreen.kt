@@ -210,9 +210,9 @@ fun AuthScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        FeatureBadge("Live & Video Classes")
+                        FeatureBadge("Video Lectures")
                         FeatureBadge("Notes & Bihar Board PDF")
-                        FeatureBadge("Online Tests & Results")
+                        FeatureBadge("110+ Class 10th MCQs")
                         FeatureBadge("Doubt Support")
                     }
                     Row(

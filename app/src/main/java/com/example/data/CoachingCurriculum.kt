@@ -22,18 +22,6 @@ data class ClassBandInfo(
     val focusSubjects: String
 )
 
-data class LiveClassSession(
-    val id: String,
-    val title: String,
-    val titleHindi: String,
-    val subject: String,
-    val classBand: String,
-    val teacherName: String,
-    val scheduleText: String,
-    val durationMinutes: Int,
-    val isLiveNow: Boolean
-)
-
 data class VideoLecture(
     val id: String,
     val title: String,
@@ -90,6 +78,16 @@ object CoachingCurriculum {
     const val COACHING_UPI_PAYEE = "NITU KUMARI"
     const val ADMISSION_FEE_INR = 99
 
+    fun monthlyFeeForClass(className: String): Int {
+        val number = className.filter { it.isDigit() }.toIntOrNull() ?: 10
+        return when (number) {
+            in 1..5 -> 300
+            in 6..8 -> 450
+            in 9..10 -> 600
+            else -> 850
+        }
+    }
+
     val allClasses: List<String> = (1..12).map { "Class $it" }
 
     val allSubjects: List<String> = listOf(
@@ -109,7 +107,7 @@ object CoachingCurriculum {
             subjects = "Hindi • Math • Foundation",
             classesHandled = "Classes 1 – 12",
             bioHindi = "सरल भाषा में हिंदी, गणित एवं फाउंडेशन विषयों की मजबूत नींव।",
-            avatarRes = R.drawable.teacher_nitu_avatar_1797863452160
+            avatarRes = R.drawable.teacher_nitu_photo
         ),
         FacultyMember(
             id = "shivani",
@@ -118,7 +116,7 @@ object CoachingCurriculum {
             subjects = "Science • SST",
             classesHandled = "Classes 1 – 12",
             bioHindi = "विज्ञान एवं सामाजिक विज्ञान (SST) की आसान व सटीक तैयारी।",
-            avatarRes = R.drawable.teacher_shivani_avatar_1797863450023
+            avatarRes = R.drawable.teacher_shivani_photo
         )
     )
 
@@ -154,64 +152,6 @@ object CoachingCurriculum {
             classes = listOf("Class 11", "Class 12"),
             monthlyFeeInr = 850,
             focusSubjects = "Special Preparation: Hindi, Maths & Core Streams"
-        )
-    )
-
-    val liveClasses = listOf(
-        LiveClassSession(
-            id = "live_maths_10",
-            title = "Quadratic Equations & Word Problems",
-            titleHindi = "द्विघात समीकरण – महत्वपूर्ण प्रश्न",
-            subject = "Mathematics",
-            classBand = "9-10",
-            teacherName = "Miss Nitu Yadav",
-            scheduleText = "Today • 4:00 PM",
-            durationMinutes = 60,
-            isLiveNow = true
-        ),
-        LiveClassSession(
-            id = "live_hindi_all",
-            title = "Hindi Vyakaran: Sandhi & Samas Masterclass",
-            titleHindi = "हिंदी व्याकरण – संधि और समास",
-            subject = "Hindi",
-            classBand = "9-10",
-            teacherName = "Miss Nitu Yadav",
-            scheduleText = "Today • 6:00 PM",
-            durationMinutes = 50,
-            isLiveNow = false
-        ),
-        LiveClassSession(
-            id = "live_sci_68",
-            title = "Light, Shadows & Reflection",
-            titleHindi = "प्रकाश, छाया एवं परावर्तन",
-            subject = "Science",
-            classBand = "6-8",
-            teacherName = "Miss Shivani Yadav",
-            scheduleText = "Tomorrow • 9:00 AM",
-            durationMinutes = 45,
-            isLiveNow = false
-        ),
-        LiveClassSession(
-            id = "live_found_15",
-            title = "English Phonics & Hindi Varnamala Practice",
-            titleHindi = "हिंदी वर्णमाला एवं अंग्रेजी अभ्यास",
-            subject = "English",
-            classBand = "1-5",
-            teacherName = "Miss Nitu Yadav",
-            scheduleText = "Tomorrow • 10:30 AM",
-            durationMinutes = 40,
-            isLiveNow = false
-        ),
-        LiveClassSession(
-            id = "live_maths_12",
-            title = "Calculus: Integration Tricks for Boards",
-            titleHindi = "समाकलन – बोर्ड विशेष तैयारी",
-            subject = "Mathematics",
-            classBand = "11-12",
-            teacherName = "Miss Nitu Yadav",
-            scheduleText = "Sat • 5:00 PM",
-            durationMinutes = 75,
-            isLiveNow = false
         )
     )
 
@@ -404,7 +344,9 @@ object CoachingCurriculum {
         )
     )
 
-    val quizSets = listOf(
+    val quizSets = Class10CoreQuestionBank.mathsAndScienceSets +
+        Class10LanguageSstBank.languageAndSstSets +
+        listOf(
         QuizSet(
             id = "daily_hindi_maths",
             title = "Daily Practice Set: Hindi & Maths",
@@ -626,12 +568,12 @@ object CoachingCurriculum {
             urgent = true
         ),
         CoachingNotice(
-            id = "notice_live_maths",
-            title = "Special Maths Live Batch by Miss Nitu Yadav",
-            body = "Daily live problem-solving session for Classes 9–10 starts at 4:00 PM. Bring your quadratic equations worksheet.",
+            id = "notice_10th_question_bank",
+            title = "Class 10th 110+ Objective Question Bank",
+            body = "Practice 110+ Bihar Board Class 10th questions across Maths, Science, Hindi, Social Science, English & Sanskrit in the Tests tab.",
             dateLabel = "Today",
-            category = "Live Class",
-            urgent = false
+            category = "Question Bank",
+            urgent = true
         ),
         CoachingNotice(
             id = "notice_hindi_batch",

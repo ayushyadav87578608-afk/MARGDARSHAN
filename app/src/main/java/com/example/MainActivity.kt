@@ -310,7 +310,8 @@ private fun MargdarshanAppShell(viewModel: MargdarshanViewModel) {
                                 onSubmitAdmission = viewModel::submitAdmission,
                                 onShowMessage = viewModel::showMessage,
                                 onBack = { overlayScreen = null },
-                                modifier = contentModifier
+                                modifier = contentModifier,
+                                onOpenMonthlyFees = { overlayScreen = OverlayScreen.FEES }
                             )
                         }
 
@@ -323,7 +324,8 @@ private fun MargdarshanAppShell(viewModel: MargdarshanViewModel) {
                                 onRecordFee = viewModel::recordFeePayment,
                                 onShowMessage = viewModel::showMessage,
                                 onBack = { overlayScreen = null },
-                                modifier = contentModifier
+                                modifier = contentModifier,
+                                onOpenAdmission = { overlayScreen = OverlayScreen.ADMISSION }
                             )
                         }
 
@@ -342,7 +344,7 @@ private fun MargdarshanAppShell(viewModel: MargdarshanViewModel) {
                             ClassesRoadmapScreen(
                                 onSelectClassBandAndLearn = { bandId ->
                                     viewModel.selectClassBand(bandId)
-                                    learnTabIndex = 2
+                                    learnTabIndex = 1
                                     overlayScreen = null
                                     activeTab = MainTab.LEARN
                                 },

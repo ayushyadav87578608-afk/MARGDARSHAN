@@ -23,13 +23,9 @@ import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.LiveTv
-import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -59,7 +55,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.CoachingCurriculum
-import com.example.data.LiveClassSession
 import com.example.data.StudyMaterialItem
 import com.example.data.StudyProgressRecord
 import com.example.data.VideoLecture
@@ -67,11 +62,6 @@ import com.example.ui.components.ClassBandFilterRow
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.HindiText
 import com.example.ui.components.StatusPill
-import com.example.ui.theme.EmeraldContainer
-import com.example.ui.theme.LiveCrimson
-import com.example.ui.theme.LiveCrimsonContainer
-import com.example.ui.theme.OnEmeraldContainer
-import com.example.ui.theme.OnLiveCrimsonContainer
 import com.example.ui.theme.OnSaffronContainer
 import com.example.ui.theme.SaffronContainer
 
@@ -96,7 +86,7 @@ fun LearnScreen(
     var activeNote by remember { mutableStateOf<StudyMaterialItem?>(null) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    val tabs = listOf("Live", "Videos", "Notes PDF")
+    val tabs = listOf("Videos", "Notes PDF")
 
     Column(
         modifier = modifier
@@ -110,7 +100,7 @@ fun LearnScreen(
             color = MaterialTheme.colorScheme.onBackground
         )
         HindiText(
-            text = "घर बैठे पढ़ाई • लाइव क्लास, वीडियो एवं PDF नोट्स",
+            text = "घर बैठे पढ़ाई • वीडियो लेक्चर एवं PDF नोट्स",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 13f
         )
@@ -137,56 +127,6 @@ fun LearnScreen(
 
         when (selectedTab) {
             0 -> {
-                val liveItems = CoachingCurriculum.liveClasses.filter {
-                    selectedClassBand == "ALL" || it.classBand == selectedClassBand
-                }
-                LazyColumn(
-                    contentPadding = PaddingValues(bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    if (liveItems.isEmpty()) {
-                        item {
-                            EmptyStateCard(
-                                icon = Icons.Rounded.LiveTv,
-                                title = "No live sessions in this band",
-                                description = "Select 'All (1–12)' to view all scheduled live batches.",
-                                actionLabel = "Show All Classes",
-                                onActionClick = { onSelectClassBand("ALL") }
-                            )
-                        }
-                    } else {
-                        items(liveItems, key = { it.id }) { session ->
-                            val record = progressById[session.id]
-                            LiveClassCard(
-                                session = session,
-                                isBookmarked = record?.bookmarked == true,
-                                isCompleted = record?.completed == true,
-                                onToggleRemind = {
-                                    onToggleBookmark(
-                                        session.id,
-                                        session.title,
-                                        "LIVE_CLASS",
-                                        session.subject,
-                                        record
-                                    )
-                                },
-                                onToggleAttended = {
-                                    onToggleCompleted(
-                                        session.id,
-                                        session.title,
-                                        "LIVE_CLASS",
-                                        session.subject,
-                                        record
-                                    )
-                                },
-                                onAskDoubt = { onAskTeacherDoubt(session.teacherName) }
-                            )
-                        }
-                    }
-                }
-            }
-
-            1 -> {
                 val videos = CoachingCurriculum.videoLectures.filter {
                     selectedClassBand == "ALL" || it.classBand == selectedClassBand
                 }
@@ -448,126 +388,6 @@ fun LearnScreen(
                     Text(if (record?.completed == true) "Reviewed" else "Mark Notes Read")
                 }
                 Spacer(Modifier.height(16.dp))
-            }
-        }
-    }
-}
-
-@Composable
-private fun LiveClassCard(
-    session: LiveClassSession,
-    isBookmarked: Boolean,
-    isCompleted: Boolean,
-    onToggleRemind: () -> Unit,
-    onToggleAttended: () -> Unit,
-    onAskDoubt: () -> Unit
-) {
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(
-            1.dp,
-            if (session.isLiveNow) LiveCrimson.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outlineVariant
-        ),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (session.isLiveNow) {
-                        StatusPill(
-                            label = "LIVE NOW",
-                            containerColor = LiveCrimsonContainer,
-                            contentColor = OnLiveCrimsonContainer,
-                            leadingDotColor = LiveCrimson
-                        )
-                    } else {
-                        StatusPill(
-                            label = "Class ${session.classBand}",
-                            containerColor = SaffronContainer,
-                            contentColor = OnSaffronContainer
-                        )
-                    }
-                    Text(
-                        text = "${session.durationMinutes} min",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                IconButton(onClick = onToggleRemind) {
-                    Icon(
-                        imageVector = if (isBookmarked) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationsNone,
-                        contentDescription = "Remind me",
-                        tint = if (isBookmarked) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            Text(
-                text = session.title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            HindiText(
-                text = session.titleHindi,
-                fontSize = 13f,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Schedule,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = "${session.scheduleText} • ${session.teacherName}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(
-                    onClick = onToggleAttended,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isCompleted) EmeraldContainer else MaterialTheme.colorScheme.primary,
-                        contentColor = if (isCompleted) OnEmeraldContainer else MaterialTheme.colorScheme.onPrimary
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                ) {
-                    Icon(
-                        imageVector = if (isCompleted) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (isCompleted) "Attended" else "Mark Attended")
-                }
-                OutlinedButton(
-                    onClick = onAskDoubt,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                ) {
-                    Text("Ask Doubt")
-                }
             }
         }
     }
