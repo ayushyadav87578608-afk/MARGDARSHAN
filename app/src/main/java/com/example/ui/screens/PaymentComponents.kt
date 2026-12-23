@@ -192,8 +192,19 @@ internal fun BharatPeQrPaymentCard(
                     }
                 }
             }
+            Text(
+                text = "Payment Helpline: +91 ${CoachingCurriculum.COACHING_PHONE_NUMBER}",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = NavyPrimary
+            )
         }
     }
+}
+
+internal fun dialCoachingPhone(context: Context) {
+    val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${CoachingCurriculum.COACHING_PHONE_NUMBER}"))
+    runCatching { context.startActivity(intent) }
 }
 
 @Composable

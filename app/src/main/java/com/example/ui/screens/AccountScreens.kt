@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Badge
+import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Edit
@@ -54,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -101,6 +103,7 @@ fun DashboardScreen(
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val activeName = profile?.studentName?.ifBlank { fallbackName } ?: fallbackName
     val activeClass = profile?.className?.ifBlank { "Class 10" } ?: "Class 10"
     val activeMedium = profile?.medium?.ifBlank { "Hindi" } ?: "Hindi"
@@ -309,6 +312,14 @@ fun DashboardScreen(
                     subtitle = "Fee structure, batch timings & special preparation",
                     onClick = onOpenClassesRoadmap,
                     testTag = "account_classes_row"
+                )
+                AccountActionRow(
+                    icon = Icons.Rounded.Call,
+                    title = "Coaching Helpline & Support",
+                    subtitle = "Call / Contact: +91 ${CoachingCurriculum.COACHING_PHONE_NUMBER}",
+                    badgeText = "CALL",
+                    onClick = { dialCoachingPhone(context) },
+                    testTag = "account_helpline_row"
                 )
             }
         }

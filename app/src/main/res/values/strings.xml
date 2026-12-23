@@ -2,6 +2,8 @@
     <string name="app_name">Margdarshan</string>
     <string name="coaching_full_name">Margdarshan Coaching</string>
     <string name="coaching_location">Bhagwatpur, Supaul</string>
+    <string name="coaching_phone">8051975046</string>
+    <string name="coaching_helpline_label">Helpline: +91 8051975046</string>
     <string name="coaching_tagline">शिक्षा • संस्कार • सफलता</string>
     <string name="coaching_promise">आपका भविष्य, हमारी जिम्मेदारी!</string>
     <string name="coaching_motto">आज की मेहनत, कल की सफलता</string>

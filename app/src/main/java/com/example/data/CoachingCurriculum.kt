@@ -76,6 +76,7 @@ data class CoachingNotice(
 object CoachingCurriculum {
     const val COACHING_UPI_ID = "BHARATPE2Y0M0Z7I6M68845@unitype"
     const val COACHING_UPI_PAYEE = "NITU KUMARI"
+    const val COACHING_PHONE_NUMBER = "8051975046"
     const val ADMISSION_FEE_INR = 99
 
     fun monthlyFeeForClass(className: String): Int {
@@ -562,7 +563,7 @@ object CoachingCurriculum {
         CoachingNotice(
             id = "notice_admission_99",
             title = "Online Admission Open – मात्र ₹99!",
-            body = "New session admissions for Classes 1 to 12 are now open at Margdarshan Coaching, Bhagwatpur, Supaul. Pay ₹99 via BharatPe QR, PhonePe, GPay, or Paytm to confirm admission.",
+            body = "New session admissions for Classes 1 to 12 are now open at Margdarshan Coaching, Bhagwatpur, Supaul (Helpline: +91 8051975046). Pay ₹99 via BharatPe QR, PhonePe, GPay, or Paytm to confirm admission.",
             dateLabel = "Today",
             category = "Admission",
             urgent = true

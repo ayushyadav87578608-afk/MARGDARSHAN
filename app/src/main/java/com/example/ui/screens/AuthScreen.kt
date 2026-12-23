@@ -58,6 +58,7 @@ import androidx.credentials.CredentialManager
 import com.example.R
 import com.example.auth.attemptAutoSignIn
 import com.example.auth.onGoogleSignInClicked
+import com.example.data.CoachingCurriculum
 import com.example.ui.components.HindiText
 import com.example.ui.components.StatusPill
 import com.example.ui.theme.NavyDark
@@ -165,7 +166,7 @@ fun AuthScreen(
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
-                                text = "BHAGWATPUR, SUPAUL",
+                                text = "BHAGWATPUR, SUPAUL • +91 ${CoachingCurriculum.COACHING_PHONE_NUMBER}",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = SaffronBright
                             )
